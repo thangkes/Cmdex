@@ -297,7 +297,8 @@ async function sendSecret() {
   if (!s || s.closed) return;
   const v = await secureInput(t("term.secretTitle", { s: s.info.name }), t("term.secretHint"));
   if (v === null || s.closed) return;
-  while (s.sending || s.pending) await new Promise(r => setTimeout(r, 10)); // typed input first
+  while (!s.closed && (s.sending || s.pending)) await new Promise(r => setTimeout(r, 10)); // typed input first
+  if (s.closed) return;
   try { await api.SessionSecret(s.info.id, textToB64(v + "\r")); } catch (e) { setStatus(errText(e), true); }
   s.term.focus();
 }
