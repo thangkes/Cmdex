@@ -78,7 +78,6 @@
   "build.title": "Build",
   "build.pick": "Pick a command in the suggestions below to build it here.",
   "build.edit": "Edit in library",
-  "build.copiedNoSecret": "Copied, without the secret: it is filled in only when run in a session.",
   "run.in": "Paste into {s}",
   "run.done": "Pasted into {s}: check it, then press Enter in the terminal to run it.",
   "run.pasteHint": "Pastes the command into the terminal without running it: you press Enter.",
