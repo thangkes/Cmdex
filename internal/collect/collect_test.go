@@ -305,3 +305,46 @@ func TestMergedRunsCount(t *testing.T) {
 		t.Fatalf("uses %d, want 2", cmd.Uses)
 	}
 }
+
+func TestRedactMoreShapes(t *testing.T) {
+	const pw = "Zq7Secret9x"
+	hidden := []string{
+		"net user bob " + pw + " /add",
+		`net user "Bob Smith" ` + pw,
+		"echo " + pw + " | sudo -S apt update",
+		"printf '" + pw + "' | sudo -k -S whoami",
+		"echo " + pw + " | passwd --stdin bob",
+		"echo bob:" + pw + " | chpasswd",
+		"wpa_passphrase myssid " + pw,
+		"smbclient //srv/share -U bob%" + pw,
+		"openssl enc -aes256 -k " + pw + " -in a",
+		"openssl pkcs12 -export -passout pass:" + pw + " -out x.p12",
+		"htpasswd -b users bob " + pw,
+		"htpasswd -cb users bob " + pw,
+		"pre-shared-key " + pw,
+		"crypto isakmp key " + pw + " address 1.2.3.4",
+		"key-string 7 " + pw,
+		"tacacs-server key " + pw,
+		"wpa-psk ascii 0 " + pw,
+	}
+	for _, l := range hidden {
+		if got, ok := Redact(l, nil); !ok || strings.Contains(got, pw) {
+			t.Errorf("not hidden: %q -> %q", l, got)
+		}
+	}
+	// look alike but hold no secret: left as they are
+	kept := []string{
+		"net user bob /delete",
+		"net user bob *",
+		"net user",
+		"echo hello | sudo tee /etc/x",
+		"crypto key generate rsa modulus 2048",
+		"openssl genrsa -out key.pem 2048",
+		"smbclient -L //srv -U bob",
+	}
+	for _, l := range kept {
+		if got, ok := Redact(l, nil); ok || got != l {
+			t.Errorf("changed: %q -> %q", l, got)
+		}
+	}
+}

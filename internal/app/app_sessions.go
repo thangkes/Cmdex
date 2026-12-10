@@ -10,6 +10,7 @@ import (
 	"github.com/zalando/go-keyring"
 	"golang.org/x/crypto/ssh"
 
+	"github.com/thangkes/cmdex/internal/collect"
 	"github.com/thangkes/cmdex/internal/conn"
 	"github.com/thangkes/cmdex/internal/store"
 )
@@ -226,6 +227,26 @@ func (a *App) SessionWrite(id, b64 string) error {
 	return nil
 }
 
+// SessionSecret types a secret from the secure keypad into a session (sudo,
+// su, Password: prompts…). It is never collected, and the tab's log hides it
+// should the other side echo it.
+func (a *App) SessionSecret(id, b64 string) error {
+	s, err := a.get(id)
+	if err != nil {
+		return err
+	}
+	b, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return err
+	}
+	a.hideInLog(id, []string{strings.TrimRight(string(b), "\r\n")})
+	a.mu.Lock()
+	s.pasted = ""
+	a.mu.Unlock()
+	_, err = s.conn.Write(b)
+	return err
+}
+
 // SessionResize passes the terminal size on.
 func (a *App) SessionResize(id string, cols, rows int) error {
 	s, err := a.get(id)
@@ -244,10 +265,12 @@ func (a *App) SessionClose(id string) error {
 	return s.conn.Close()
 }
 
-// Run pastes a command line into a session and presses Enter: no
+// Run pastes a command line into a session (the user presses Enter): no
 // confirmation. commandID (0 if none) counts a use of a library command; the
-// line is also offered to the collector.
-func (a *App) Run(id, line string, commandID int64) error {
+// line is also offered to the collector. secrets are the values of the
+// command's secret parameters: they are never collected and the tab's log
+// hides them.
+func (a *App) Run(id, line string, commandID int64, secrets []string) error {
 	s, err := a.get(id)
 	if err != nil {
 		return err
@@ -256,12 +279,19 @@ func (a *App) Run(id, line string, commandID int64) error {
 	if err := store.CheckCommandText(line); err != nil {
 		return err // never paste a line that runs differently from how it looks
 	}
+	a.hideInLog(id, secrets)
 	// pasted only: the user reads it in the terminal and presses Enter
 	if _, err := s.conn.Write([]byte(line)); err != nil {
 		return err
 	}
+	collected := line
+	for _, v := range secrets {
+		if v != "" {
+			collected = strings.ReplaceAll(collected, v, collect.Mask)
+		}
+	}
 	a.mu.Lock()
-	s.pasted = line
+	s.pasted = collected
 	a.mu.Unlock()
 	if commandID != 0 { // negative: a default
 		a.store.AddUses(commandID, 1)

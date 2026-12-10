@@ -78,6 +78,7 @@
   "build.title": "Dựng lệnh",
   "build.pick": "Chọn một lệnh trong danh sách gợi ý bên dưới để dựng ở đây.",
   "build.edit": "Sửa trong thư viện",
+  "build.copiedNoSecret": "Đã sao chép, không kèm bí mật: bí mật chỉ được điền khi chạy trong phiên.",
   "run.in": "Dán vào {s}",
   "run.done": "Đã dán vào {s}: kiểm tra lại rồi nhấn Enter trong terminal để chạy.",
   "run.pasteHint": "Dán lệnh vào terminal nhưng không chạy: bạn tự nhấn Enter.",

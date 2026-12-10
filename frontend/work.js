@@ -296,8 +296,9 @@ async function sendSecret() {
   const s = Work.sessions.get(Work.active);
   if (!s || s.closed) return;
   const v = await secureInput(t("term.secretTitle", { s: s.info.name }), t("term.secretHint"));
-  if (v === null) return;
-  s.send(v + "\r");
+  if (v === null || s.closed) return;
+  while (s.sending || s.pending) await new Promise(r => setTimeout(r, 10)); // typed input first
+  try { await api.SessionSecret(s.info.id, textToB64(v + "\r")); } catch (e) { setStatus(errText(e), true); }
   s.term.focus();
 }
 
@@ -313,7 +314,7 @@ function activeName() {
 
 // run pastes line into the active session (opening a local shell first if
 // none is open) and presses Enter.
-async function runLine(line, commandID) {
+async function runLine(line, commandID, secrets) {
   line = (line || "").trim();
   if (!line) return;
   let s = Work.sessions.get(Work.active);
@@ -325,7 +326,7 @@ async function runLine(line, commandID) {
   }
   while (s.sending) await new Promise(r => setTimeout(r, 10)); // typed input first
   try {
-    await api.Run(s.info.id, line, commandID || 0);
+    await api.Run(s.info.id, line, commandID || 0, secrets || []);
     setStatus(t("run.done", { s: s.info.name }));
     s.term.focus();
   } catch (e) { setStatus(errText(e), true); }
@@ -532,15 +533,35 @@ function builder(c) {
   const box = h("div", { class: "builder" });
   const vals = Work.vals[c.id] || (Work.vals[c.id] = {});
   const preview = h("pre", { class: "preview mono" });
-  const update = () => { preview.textContent = fillTemplate(c.template, Object.assign(Object.fromEntries(c.params.map(p => [p.key, p.default])), vals)); };
+  // secret parameters are entered on the secure keypad and never shown: the
+  // preview and Copy show •••••• and {name}; only the session gets the value
+  const isSecret = p => p.type === "secret";
+  const values = shown => Object.assign(Object.fromEntries(c.params.map(p => [p.key, isSecret(p) ? "" : p.default])), vals,
+    Object.fromEntries(c.params.filter(isSecret).map(p => [p.key, shown === "real" ? (vals[p.key] || "") : shown === "dots" && vals[p.key] ? "••••••" : ""])));
+  const line = () => fillTemplate(c.template, values("real"));
+  const secrets = () => c.params.filter(p => isSecret(p) && vals[p.key]).map(p => vals[p.key]);
+  const run = () => runLine(line(), c.id, secrets());
+  const update = () => { preview.textContent = fillTemplate(c.template, values("dots")); };
   box.appendChild(h("div", {}, h("div", { class: "row between" }, h("span", { class: "row" }, h("h3", {}, c.name), riskBadge(c.risk)), h("span", { class: "label-up" }, t("build.title"))), c.purpose ? h("p", { class: "soft", style: { margin: "2px 0 0" } }, c.purpose) : null));
   if (c.risk >= 2) box.appendChild(h("p", { class: "risknote" }, t("risk.2note")));
   if (c.params.length) {
     const grid = h("div", { class: "grid2" });
     for (const p of c.params) {
-      const inp = h("input", { type: p.type === "secret" ? "password" : "text", class: "mono", value: vals[p.key] !== undefined ? vals[p.key] : p.default, placeholder: p.key });
-      inp.oninput = () => { vals[p.key] = inp.value; update(); };
-      inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); runLine(preview.textContent, c.id); } };
+      let inp;
+      if (isSecret(p)) {
+        inp = h("button", { type: "button", class: "btn secretbtn" }, vals[p.key] ? "••••••" : t("kp.enter"));
+        inp.onclick = async () => {
+          const v = await secureInput(t("kp.title"), p.key);
+          if (v === null) return;
+          vals[p.key] = v;
+          inp.textContent = v ? "••••••" : t("kp.enter");
+          update();
+        };
+      } else {
+        inp = h("input", { type: "text", class: "mono", value: vals[p.key] !== undefined ? vals[p.key] : p.default, placeholder: p.key });
+        inp.oninput = () => { vals[p.key] = inp.value; update(); };
+        inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); run(); } };
+      }
       grid.appendChild(h("label", { class: "field" }, h("span", {}, h("span", { class: "mono", style: { color: "var(--code)" } }, p.key), p.description ? " · " + p.description : ""), inp));
     }
     box.appendChild(grid);
@@ -548,8 +569,11 @@ function builder(c) {
   update();
   box.appendChild(preview);
   box.appendChild(h("div", { class: "row wrap", id: "buildBtns" },
-    h("button", { type: "button", class: "btn pri run", title: t("run.pasteHint"), onclick: () => runLine(preview.textContent, c.id) }, "▶ " + t("run.in", { s: activeName() })),
-    h("button", { type: "button", class: "btn", onclick: () => { window.runtime.ClipboardSetText(preview.textContent); setStatus(t("common.copied")); } }, t("common.copy")),
+    h("button", { type: "button", class: "btn pri run", title: t("run.pasteHint"), onclick: run }, "▶ " + t("run.in", { s: activeName() })),
+    h("button", { type: "button", class: "btn", onclick: () => {
+      window.runtime.ClipboardSetText(fillTemplate(c.template, values("blank")));
+      setStatus(secrets().length ? t("build.copiedNoSecret") : t("common.copied"));
+    } }, t("common.copy")),
     h("button", { type: "button", class: "btn ghost", onclick: () => Library.open(c.id) }, t("build.edit"))));
   if (c.notes) box.appendChild(h("p", { class: "note" }, c.notes));
   return box;

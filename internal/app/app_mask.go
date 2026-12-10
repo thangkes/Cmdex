@@ -32,6 +32,9 @@ type tabLog struct {
 	raw    []string // as printed: memory only
 	masked []string
 	st     *mask.State
+	// secrets Cmdex typed into this session: always hidden, also after the
+	// log is masked again. Memory only, erased with the tab.
+	secrets []string
 }
 
 type maskState struct {
@@ -62,6 +65,25 @@ func (a *App) newLog(id, kind string) {
 	m.logs[id] = &tabLog{label: fmt.Sprintf("%s %d", label, m.counts[kind]), st: a.masker().New()}
 	m.order = append(m.order, id)
 	m.sendTabs()
+}
+
+// hideInLog makes the tab's log hide secrets Cmdex is about to type into the
+// session, before the other side can echo them.
+func (a *App) hideInLog(id string, secrets []string) {
+	m := a.maskState()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.logs[id]
+	if l == nil {
+		return
+	}
+	for _, v := range secrets {
+		if v == "" {
+			continue
+		}
+		l.secrets = append(l.secrets, v)
+		l.st.Hide(v)
+	}
 }
 
 // endLog marks a session ended: its tab (and log) stays until closed.
@@ -118,7 +140,7 @@ func (a *App) LogForget(id string) {
 	defer m.mu.Unlock()
 	if l := m.logs[id]; l != nil {
 		l.st.Erase()
-		l.raw, l.masked = nil, nil
+		l.raw, l.masked, l.secrets = nil, nil, nil
 		delete(m.logs, id)
 		m.order = remove(m.order, id)
 		m.sendTabs()
@@ -149,6 +171,9 @@ func remove(list []string, v string) []string {
 func (a *App) remask(l *tabLog) {
 	l.st.Erase()
 	l.st = a.masker().New()
+	for _, v := range l.secrets {
+		l.st.Hide(v)
+	}
 	l.masked = make([]string, len(l.raw))
 	for i, s := range l.raw {
 		l.masked[i] = l.st.Line(s)

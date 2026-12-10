@@ -187,3 +187,26 @@ func TestPseudonymsAreNotMaskedAgain(t *testing.T) {
 		t.Errorf("got %q", out[0])
 	}
 }
+
+func TestHideTypedSecrets(t *testing.T) {
+	s := Compile(Config{Cats: map[string]bool{Secret: false}}).New() // hidden even with secrets off
+	s.Hide("Zq7")
+	s.Hide("x") // too short: would hide ordinary text
+	s.Hide("Zq7!long")
+	for in, want := range map[string]string{
+		"mysql -pZq7":        "mysql -p" + Hidden, // inside a word too
+		"echo Zq7!long done": "echo " + Hidden + " done",
+		"box of x":           "box of x",
+	} {
+		if got := s.Line(in); got != want {
+			t.Errorf("%q -> %q, want %q", in, got, want)
+		}
+	}
+	if s.Stats()[Secret] == 0 {
+		t.Error("hidden secrets not counted")
+	}
+	s.Erase()
+	if len(s.hidden) != 0 {
+		t.Error("Erase kept the secrets")
+	}
+}

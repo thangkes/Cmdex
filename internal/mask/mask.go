@@ -249,6 +249,7 @@ type State struct {
 	seen    map[string]map[string]bool // category -> normalized values masked
 	counter map[string]int             // prefix -> last number
 	learned []learned
+	hidden  []string // secrets Cmdex typed into this session (Hide)
 	isName  map[string]bool
 	inKey   int  // lines left in a private key block (0: outside)
 	snNext  bool // the line before was a "SerialNumber" table header
@@ -271,8 +272,35 @@ var (
 	reSNValue  = regexp.MustCompile(`^\s*([A-Za-z0-9][\w\-/.:]{3,63})\s*$`)
 )
 
+// minHide is the shortest secret Hide masks: shorter ones would hide
+// ordinary text everywhere and protect next to nothing.
+const minHide = 2
+
+// Hide masks v from now on wherever it appears, inside words too, whatever
+// the categories: a secret Cmdex itself typed into the session (the secure
+// keypad, a secret parameter), in case the other side echoes it.
+func (s *State) Hide(v string) {
+	if len(v) < minHide {
+		return
+	}
+	for _, h := range s.hidden {
+		if h == v {
+			return
+		}
+	}
+	s.hidden = append(s.hidden, v)
+	// longest first, so a secret containing another is hidden whole
+	sort.SliceStable(s.hidden, func(i, j int) bool { return len(s.hidden[i]) > len(s.hidden[j]) })
+}
+
 // Line masks one line of output.
 func (s *State) Line(line string) string {
+	for _, h := range s.hidden {
+		if strings.Contains(line, h) {
+			line = strings.ReplaceAll(line, h, Hidden)
+			s.count(Secret, h)
+		}
+	}
 	if s.m.key {
 		if s.inKey > 0 {
 			s.inKey--
@@ -436,5 +464,5 @@ func (s *State) Mapping() []Pair {
 
 // Erase forgets the values the state holds.
 func (s *State) Erase() {
-	s.names, s.pairs, s.seen, s.learned, s.isName = nil, nil, nil, nil, nil
+	s.names, s.pairs, s.seen, s.learned, s.isName, s.hidden = nil, nil, nil, nil, nil, nil
 }

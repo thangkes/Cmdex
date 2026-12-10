@@ -53,6 +53,23 @@ var (
 	// network devices: "username x secret P", "enable secret 5 $1$…",
 	// "password P", "snmp-server community C" (an optional type digit first)
 	reDeviceSecret = regexp.MustCompile(`(?i)((?:^|\s)(?:secret|password|community)\s+(?:[0-9]\s+)?)("[^"]*"|'[^']*'|\S+)`)
+	// net user NAME PASSWORD (a "*" asks instead and is fine)
+	reNetUser = regexp.MustCompile(`(?i)(\bnet\s+user\s+(?:"[^"]*"|\S+)\s+)("[^"]*"|'[^']*'|[^\s/*]\S*)`)
+	// echo X | sudo -S …, echo X | passwd --stdin …
+	reStdinPass = regexp.MustCompile(`(?i)(\b(?:echo|printf)\s+)("[^"]*"|'[^']*'|\S+)(\s*\|\s*(?:sudo\b[^|;&]*\s-S\b|(?:sudo\s+)?passwd\b[^|;&]*--stdin))`)
+	// echo user:X | chpasswd
+	reChpasswd = regexp.MustCompile(`(?i)(\becho\s+["']?[\w.-]+:)([^\s"'|]+)(["']?\s*\|\s*(?:sudo\s+)?chpasswd)`)
+	// wpa_passphrase SSID PASSPHRASE
+	reWPAPass = regexp.MustCompile(`(?i)(\bwpa_passphrase\s+(?:"[^"]*"|'[^']*'|\S+)\s+)("[^"]*"|'[^']*'|\S+)`)
+	// smbclient / rpcclient -U user%PASSWORD
+	reUserPct = regexp.MustCompile(`((?:^|\s)(?:-U|--user)(?:\s+|=)["']?[^\s%"']+%)([^\s"']+)`)
+	// openssl … -k X, -pass pass:X, -passin pass:X, -passout pass:X
+	reOpenSSLPass = regexp.MustCompile(`(?i)(\bopenssl\b[^|;&]*?\s(?:-k\s+|-pass(?:in|out)?\s+pass:))("[^"]*"|'[^']*'|\S+)`)
+	// htpasswd -b FILE USER PASSWORD (-b in any group of letters: -cb, -bB…)
+	reHtpasswd = regexp.MustCompile(`(\bhtpasswd\b[^|;&]*?\s-[A-Za-z]*b[A-Za-z]*\s+(?:"[^"]*"|\S+)\s+(?:"[^"]*"|\S+)\s+)("[^"]*"|'[^']*'|\S+)`)
+	// device keys typed as commands: pre-shared-key X, key-string X,
+	// crypto isakmp key X, tacacs-server key X, wpa-psk ascii X…
+	reDeviceKey = regexp.MustCompile(`(?i)((?:^|\s)(?:key-string|pre-shared-key(?:\s+(?:local|remote))?|authentication-key|message-digest-key\s+\d+\s+md5|tacacs-server\s+key|radius-server\s+key|crypto\s+isakmp\s+key|wpa-psk|wpa2-psk|sae-password)\s+(?:ascii\s+|hex\s+)?(?:[0-9]\s+)?)("[^"]*"|'[^']*'|\S+)`)
 	// well-known token shapes anywhere in a line
 	reKnownToken = regexp.MustCompile(`()(\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{16,}|xox[abprs]-[A-Za-z0-9\-]{10,}|sk-[A-Za-z0-9_\-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{30,}|eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,})\b)`)
 )
@@ -60,7 +77,8 @@ var (
 // secretPatterns are the secret shapes Redact masks, in order. Each has the
 // text before the value as group 1 and the value as group 2.
 var secretPatterns = []*regexp.Regexp{reURLPass, reURLToken, reBearer, reCookie, reSecure, reSSHPass, reMySQL, reUserPass,
-	reConfigSet, reNetUse, reLoginP, reFlagSecret, reKV, reDeviceSecret, reKnownToken}
+	reConfigSet, reNetUse, reNetUser, reStdinPass, reChpasswd, reWPAPass, reUserPct, reOpenSSLPass, reHtpasswd, reDeviceKey,
+	reLoginP, reFlagSecret, reKV, reDeviceSecret, reKnownToken}
 
 // SecretPatterns returns the secret shapes Redact masks (group 1: the text
 // before the value, group 2: the value), for masking terminal output.
