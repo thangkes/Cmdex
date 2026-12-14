@@ -52,7 +52,7 @@ func TestAsCommandRuns(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err == nil && runtime.GOOS != "windows" {
 		// (Git Bash on Windows reads its arguments in the ANSI code page)
 		run("curl", exec.Command("bash", "-c", c.Line+" >/dev/null"))
-	} else if err == nil {
+	} else if err == nil && gitBash() {
 		a, _ := AsCommand(strings.ReplaceAll(raw, "ü", "u"), "http", u.Host, FormatCurl)
 		want0 := want
 		want = strings.ReplaceAll(want, "ü", "u")
@@ -79,4 +79,12 @@ func TestAsCommandRefuses(t *testing.T) {
 	if err != nil || c.Line != "curl -sS -i 'https://h/' -H 'Authorization: Bearer tok'" || strings.Join(c.Secrets, ",") != "Bearer tok,tok" {
 		t.Fatalf("%q %v %v", c.Line, c.Secrets, err)
 	}
+}
+
+// gitBash reports whether "bash" is Git Bash: on Windows it may be WSL's,
+// which runs in a Linux VM that cannot reach the test server.
+func gitBash() bool {
+	out, err := exec.Command("bash", "-c", "uname -s").Output()
+	s := strings.ToUpper(string(out))
+	return err == nil && (strings.HasPrefix(s, "MINGW") || strings.HasPrefix(s, "MSYS"))
 }
