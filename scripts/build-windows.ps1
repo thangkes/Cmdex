@@ -26,6 +26,8 @@ try {
     [IO.File]::WriteAllText("$root\winres\winres.json", $wr, $utf8)
     go run ./tools/genicon build/appicon.png installer/app.ico winres/icon.png
     if ($LASTEXITCODE) { throw "genicon failed" }
+    go run ./tools/genicon -notes build/notesicon.png
+    if ($LASTEXITCODE) { throw "genicon failed" }
     $winres = Join-Path (go env GOPATH) "bin\go-winres.exe"
     if (-not (Test-Path $winres)) { go install github.com/tc-hib/go-winres@latest }
     & $winres make --in winres/winres.json --out rsrc --arch amd64

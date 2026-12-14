@@ -1,8 +1,10 @@
 // Command genicon draws the Cmdex icon (a terminal window with a ">_"
 // prompt) and writes it as PNG, or as a Windows .ico holding 256, 48, 32
-// and 16 px images:
+// and 16 px images. With -notes it draws the notes window's icon instead (a
+// page with a folded corner and lines of text):
 //
 //	go run ./tools/genicon build/appicon.png installer/app.ico
+//	go run ./tools/genicon -notes build/notesicon.png
 package main
 
 import (
@@ -47,6 +49,37 @@ func nearSegment(x, y, ax, ay, bx, by, w float64) bool {
 	return (x-px)*(x-px)+(y-py)*(y-py) <= w*w/4
 }
 
+var drawPixel = pixel
+
+// notesPixel draws the notes icon: an accent page, its top right corner
+// folded over, three lines of text.
+func notesPixel(x, y float64) color.RGBA {
+	s := float64(size)
+	x0, y0, x1, y1, fold := 0.16*s, 0.08*s, 0.84*s, 0.92*s, 0.24*s
+	if !inRoundRect(x, y, x0, y0, x1, y1, 0.09*s) {
+		return color.RGBA{}
+	}
+	// the corner: cut off above the diagonal, the fold drawn below it
+	d := (x - (x1 - fold)) + (y0 - y) // > 0 above the diagonal from (x1-fold, y0) to (x1, y0+fold)
+	if x > x1-fold && y < y0+fold {
+		if d > 0 {
+			return color.RGBA{}
+		}
+		if d > -0.035*s*math.Sqrt2 {
+			return bg
+		}
+		return color.RGBA{0xB8, 0x74, 0x1E, 0xFF} // the back of the page
+	}
+	w := 0.07 * s
+	for i, l := range []float64{0.40, 0.34, 0.22} {
+		yy := (0.46 + 0.15*float64(i)) * s
+		if nearSegment(x, y, 0.30*s, yy, (0.30+l)*s, yy, w) {
+			return bg
+		}
+	}
+	return accent
+}
+
 func pixel(x, y float64) color.RGBA {
 	s := float64(size)
 	// window body with an accent border
@@ -75,7 +108,7 @@ func render(px int) *image.RGBA {
 			var r, g, b, a float64
 			for sy := 0; sy < ss; sy++ {
 				for sx := 0; sx < ss; sx++ {
-					c := pixel(float64(x)+(float64(sx)+0.5)/ss, float64(y)+(float64(sy)+0.5)/ss)
+					c := drawPixel(float64(x)+(float64(sx)+0.5)/ss, float64(y)+(float64(sy)+0.5)/ss)
 					af := float64(c.A) / 255
 					r += float64(c.R) * af
 					g += float64(c.G) * af
@@ -126,10 +159,14 @@ func ico(sizes []int) []byte {
 }
 
 func main() {
-	if len(os.Args) < 2 {
-		log.Fatal("usage: genicon out.png [out.ico]")
+	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "-notes" {
+		drawPixel, args = notesPixel, args[1:]
 	}
-	for _, out := range os.Args[1:] {
+	if len(args) < 1 {
+		log.Fatal("usage: genicon [-notes] out.png [out.ico]")
+	}
+	for _, out := range args {
 		var data []byte
 		if strings.HasSuffix(strings.ToLower(out), ".ico") {
 			data = ico([]int{256, 48, 32, 16})

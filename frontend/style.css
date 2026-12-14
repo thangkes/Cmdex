@@ -387,7 +387,10 @@ table.params input[type=text], table.params select { width: 100%; min-height: 32
 .note-img-big { max-width: min(80vw, 1100px); max-height: 70vh; display: block; margin: 0 auto; border-radius: 8px; }
 .note-missing { color: var(--muted); font-size: 12px; }
 .note-path { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; max-width: 100%; border: 1px solid var(--line-2); background: var(--panel); color: var(--soft); border-radius: 999px; padding: 1px 9px; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.note-meta { text-align: right; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.note-meta { display: flex; justify-content: flex-end; align-items: center; gap: 10px; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.note-del { border: 0; background: transparent; color: var(--muted); border-radius: 6px; width: 24px; height: 20px; font-size: 11.5px; opacity: 0; transition: opacity .15s; cursor: pointer; }
+.note-row:hover .note-del, .note-del:focus-visible { opacity: 1; }
+.note-del:hover { background: color-mix(in srgb, var(--bad-text) 16%, transparent); color: var(--bad-text); }
 .note-edit { width: 100%; min-width: 260px; resize: vertical; font: inherit; font-size: 13px; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 8px; }
 .note-edit-acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 .note-edit-acts button { border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); border-radius: 7px; padding: 3px 12px; }

@@ -400,6 +400,8 @@
   "notes.noneFound": "No note matches.",
   "notes.edited": "edited",
   "notes.edit": "Edit",
+  "notes.copySel": "Copy the selection",
+  "notes.copyNote": "Copy the note",
   "notes.delete": "Delete note",
   "notes.deleteQ": "Delete this note and its images?",
   "notes.image": "Image",

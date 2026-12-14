@@ -27,6 +27,9 @@ var frontend embed.FS
 //go:embed build/appicon.png
 var icon []byte
 
+//go:embed build/notesicon.png
+var notesIcon []byte
+
 func main() {
 	if w, ok := windowKinds[argOne()]; ok {
 		runWindow(w)
@@ -72,11 +75,15 @@ type window struct {
 	width, height int
 	minW, minH    int
 	protect       bool // follows Cmdex's screen-capture protection
+	// own: a taskbar button of its own (this app ID and icon, the program
+	// name on Linux) instead of sharing Cmdex's
+	own  string
+	icon []byte
 }
 
 var windowKinds = map[string]window{
 	"--viewer": {page: "viewer.html", title: "Cmdex · log", width: 1000, height: 720, minW: 520, minH: 360},
-	"--notes":  {page: "notes.html", title: "Cmdex · notes", width: 480, height: 760, minW: 360, minH: 420, protect: true},
+	"--notes":  {page: "notes.html", title: "Cmdex · notes", width: 480, height: 760, minW: 360, minH: 420, protect: true, own: "Cmdex.Notes", icon: notesIcon},
 }
 
 // runWindow runs a window Cmdex starts: the same page files with the
@@ -104,6 +111,11 @@ func runWindow(w window) {
 		h.Protect = app.ProtectWindows
 	}
 	b := viewer.NewBridge(os.Stdout, h)
+	winIcon, program := icon, "cmdex"
+	if w.own != "" {
+		app.OwnTaskbarButton(w.own, w.icon)
+		winIcon, program = w.icon, "cmdex-notes"
+	}
 	err = wails.Run(&options.App{
 		Title:            w.title,
 		Width:            w.width,
@@ -120,7 +132,7 @@ func runWindow(w window) {
 		Bind:        []any{b},
 		DragAndDrop: &options.DragAndDrop{DisableWebViewDrop: true},
 		Windows:     &windows.Options{WebviewIsTransparent: false, WindowIsTranslucent: false},
-		Linux:       &linux.Options{Icon: icon, ProgramName: "cmdex"},
+		Linux:       &linux.Options{Icon: winIcon, ProgramName: program},
 	})
 	if err != nil {
 		log.Fatal(err)

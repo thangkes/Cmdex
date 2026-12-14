@@ -400,6 +400,8 @@
   "notes.noneFound": "Không có ghi chú nào khớp.",
   "notes.edited": "đã sửa",
   "notes.edit": "Sửa",
+  "notes.copySel": "Sao chép đoạn đã chọn",
+  "notes.copyNote": "Sao chép ghi chú",
   "notes.delete": "Xoá ghi chú",
   "notes.deleteQ": "Xoá ghi chú này cùng ảnh của nó?",
   "notes.image": "Hình ảnh",

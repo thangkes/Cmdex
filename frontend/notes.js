@@ -41,7 +41,7 @@ function initNotesBubble() {
 // notesPinChanged tells the notes window what the map shows chosen (map.js).
 const notesPinChanged = debounce(() => { if (!notesWindow()) api.SetNotePin(noteMapPath()).catch(() => {}); }, 200);
 
-const NOTES_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path><path d="M8.5 11h7M8.5 14h4"></path></svg>';
+const NOTES_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="M8.5 12.5h7M8.5 16h5"></path></svg>';
 
 // initNotesPanel: the notes window is the panel, filling it.
 function initNotesPanel() {
@@ -251,17 +251,45 @@ function noteBubble(n) {
   }
   bubble.appendChild(renderNote(n.body, n));
   if (n.path) bubble.appendChild(h("button", { type: "button", class: "note-path", title: n.path, onclick: () => noteOpenPath(n.path) }, "📎 ", baseName(n.path)));
-  bubble.appendChild(h("div", { class: "note-meta" }, time, n.updated > n.created + 1 ? " · " + t("notes.edited") : ""));
+  const edit = () => { Notes.editing = n.id; drawNotes(); };
+  const copy = () => { window.runtime.ClipboardSetText(n.body); setStatus(t("common.copied")); };
+  // delete sits apart, at the far corner of the note, so it is not hit
+  // instead of edit or copy (and it still asks first)
+  const del = h("button", { type: "button", class: "note-del", title: t("notes.delete"), "aria-label": t("notes.delete"), onclick: async () => {
+    if (!await confirmDialog(t("notes.delete"), t("notes.deleteQ"), t("notes.delete"), true)) return;
+    try { await api.DeleteNote(n.id); notesLoad(); } catch (e) { setStatus(errText(e), true); }
+  } }, "🗑");
+  bubble.appendChild(h("div", { class: "note-meta" }, h("span", {}, time, n.updated > n.created + 1 ? " · " + t("notes.edited") : ""), del));
+  bubble.addEventListener("contextmenu", e => { e.preventDefault(); noteMenu(e, edit, copy); });
   const acts = h("div", { class: "note-acts" },
-    h("button", { type: "button", title: t("notes.edit"), onclick: () => { Notes.editing = n.id; drawNotes(); } }, "✎"),
-    h("button", { type: "button", title: t("common.copy"), onclick: () => { window.runtime.ClipboardSetText(n.body); setStatus(t("common.copied")); } }, "⧉"),
-    h("button", { type: "button", class: "danger", title: t("notes.delete"), onclick: async () => {
-      if (!await confirmDialog(t("notes.delete"), t("notes.deleteQ"), t("notes.delete"), true)) return;
-      try { await api.DeleteNote(n.id); notesLoad(); } catch (e) { setStatus(errText(e), true); }
-    } }, "🗑"));
+    h("button", { type: "button", title: t("notes.edit"), onclick: edit }, "✎"),
+    h("button", { type: "button", title: t("common.copy"), onclick: copy }, "⧉"));
   wrap.appendChild(acts);
   wrap.appendChild(bubble);
   return wrap;
+}
+
+// noteMenu: right-click on a note offers edit and copy (never delete), and
+// copying the selected text when there is some.
+function noteMenu(e, edit, copy) {
+  let menu = document.getElementById("noteMenu");
+  if (!menu) {
+    menu = h("div", { class: "term-menu", id: "noteMenu", hidden: true, role: "menu" });
+    document.body.appendChild(menu);
+    document.addEventListener("click", () => { menu.hidden = true; });
+    document.addEventListener("scroll", () => { menu.hidden = true; }, true);
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape") menu.hidden = true; }, true);
+  }
+  clear(menu);
+  const sel = String(window.getSelection() || "");
+  const item = (label, fn) => menu.appendChild(h("button", { type: "button", role: "menuitem", onclick: ev => { ev.stopPropagation(); menu.hidden = true; fn(); } }, h("span", {}, label)));
+  item("✎  " + t("notes.edit"), edit);
+  if (sel.trim()) item("⧉  " + t("notes.copySel"), () => { window.runtime.ClipboardSetText(sel); setStatus(t("common.copied")); });
+  item("⧉  " + t("notes.copyNote"), copy);
+  menu.hidden = false;
+  const x = Math.min(e.clientX, innerWidth - menu.offsetWidth - 6), y = Math.min(e.clientY, innerHeight - menu.offsetHeight - 6);
+  menu.style.left = Math.max(4, x) + "px";
+  menu.style.top = Math.max(4, y) + "px";
 }
 
 function baseName(p) { const parts = p.split(/[\\/]/).filter(Boolean); return parts[parts.length - 1] || p; }
