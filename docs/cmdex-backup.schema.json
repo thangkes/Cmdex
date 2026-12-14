@@ -9,6 +9,7 @@
     "version": {"enum": [1, 2]},
     "exported": {"type": "string", "format": "date-time"},
     "app": {"type": "string"},
+    "part": {"enum": ["", "notes", "commands"], "description": "since 0.2.6: only this part of the library (merged in, never replacing)"},
     "commands": {"type": "array", "items": {"$ref": "#/$defs/command"}},
     "explain": {"type": "array", "items": {"$ref": "#/$defs/explain"}},
     "synonyms": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},

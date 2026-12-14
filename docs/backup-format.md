@@ -12,6 +12,8 @@ Not in a backup, on purpose:
 
 Collected command lines are stored with secrets already masked (`••••••`).
 
+**Part backups** (since 0.2.6). **Settings ▸ Backups** can save only the notes (`"part": "notes"`: notes and their images) or only the commands (`"part": "commands"`: commands, explanations, synonyms, rules). Such a file is only ever merged in (`--replace` is refused), so restoring it can never erase the rest of a library.
+
 **With or without a password: you choose** (since 0.2.1). Without one, a JSON backup holds the library in clear, as below, so that it can be read anywhere: keep it as safe as the library itself. With one, the same JSON is sealed:
 
 ```jsonc
@@ -34,6 +36,7 @@ It opens in Cmdex on any computer, Windows or Linux, with its password (Library 
   "version": 2,                      // required; 1 (Cmdex 0.1) is read too
   "exported": "2026-10-14T01:00:00Z",
   "app": "0.1.1",                    // Cmdex version that wrote it (informational)
+  "part": "",                        // since 0.2.6: "" or absent = everything; "notes" or "commands" = only that part
 
   "commands": [{
     "name": "Ping a host",
@@ -137,6 +140,8 @@ Cố ý **không** có trong file sao lưu:
 - vị trí đã đọc trong file lịch sử shell của máy cũ.
 
 Lệnh thu thập được lưu ở dạng đã che bí mật (`••••••`).
+
+**Sao lưu một phần** (từ 0.2.6). **Cài đặt ▸ Sao lưu** có thể lưu riêng ghi chú (`"part": "notes"`: ghi chú và ảnh) hoặc riêng lệnh (`"part": "commands"`: lệnh, giải nghĩa, từ đồng nghĩa, quy tắc). File như vậy chỉ được gộp vào khi nạp, không bao giờ thay thế thư viện (`--replace` bị từ chối), nên khôi phục nó không thể xoá phần còn lại.
 
 **Có hoặc không mật khẩu, do bạn chọn** (từ 0.2.1). Không mật khẩu: file JSON chứa thư viện ở dạng rõ để mở được ở bất kỳ đâu, hãy cất giữ cẩn thận như chính thư viện. Có mật khẩu: file được mã hoá (AES-256-GCM, khoá suy ra từ mật khẩu bằng Argon2id, cấu trúc như phần tiếng Anh) và mở được trên mọi máy Windows hay Linux khi có mật khẩu (Thư viện ▸ Nhập…, hoặc `cmdex --import FILE` sẽ hỏi mật khẩu). Quên mật khẩu thì không khôi phục được. Bản chép database (`.db`) vẫn được mã hóa bằng khoá của máy này và chỉ nạp được trên đúng máy đã tạo ra nó.
 

@@ -83,6 +83,7 @@ rm -rf ~/.config/cmdex   # your library and settings: only if you want them gone
 - Help lookup never runs an unknown program: it reads `man` pages, PowerShell `Get-Help`, and `/?` only for Windows' own tools in System32.
 - Updates are downloaded from this repository's releases and installed only when their SHA-256 matches the published `SHA256SUMS.txt`.
 - JSON backups can be encrypted with a password of your choice, or kept plain; see [Moving to another computer](#moving-to-another-computer). Details in [SECURITY.md](SECURITY.md).
+- Webdex never opens the database: its browser has a temporary profile deleted on close, its history stays in memory, and its HTTPS certificate authority is made in memory for each session and trusted by its own browser only, never added to Windows. See [Webdex](#webdex).
 
 ### Build from source
 
@@ -371,10 +372,11 @@ sh dist/install.sh
 - Tra trợ giúp không bao giờ chạy chương trình lạ: chỉ đọc `man`, `Get-Help` của PowerShell, và `/?` với công cụ hệ thống của Windows trong System32.
 - Bản cập nhật tải từ Releases của repo này và chỉ được cài khi mã SHA-256 khớp với `SHA256SUMS.txt` đã công bố.
 - Bản sao lưu JSON có thể mã hoá bằng mật khẩu bạn đặt, hoặc để dạng thường; xem [Chuyển sang máy khác](#chuyển-sang-máy-khác). Chi tiết trong [SECURITY.md](SECURITY.md).
+- Webdex không bao giờ mở database: trình duyệt của nó dùng hồ sơ tạm bị xoá khi đóng, lịch sử chỉ nằm trong bộ nhớ, CA để đọc HTTPS được tạo trong bộ nhớ cho từng phiên và chỉ trình duyệt của Webdex tin, không bao giờ được thêm vào Windows. Xem [Webdex](#webdex-1).
 
 ### Chuyển sang máy khác
 
-**Thư viện lệnh ▸ Xuất…** lưu bản sao lưu đầy đủ (`.json`: lệnh, giải nghĩa, quy tắc, từ đồng nghĩa, kết nối, lệnh thu thập, ghi chú kèm ảnh, cài đặt — không bao giờ có mật khẩu) hoặc bản chép file database (`.db`). **Thư viện lệnh ▸ Nhập…** nạp lại một trong hai, chọn gộp hoặc thay thế toàn bộ.
+**Thư viện lệnh ▸ Xuất…** lưu bản sao lưu đầy đủ (`.json`: lệnh, giải nghĩa, quy tắc, từ đồng nghĩa, kết nối, lệnh thu thập, ghi chú kèm ảnh, cài đặt — không bao giờ có mật khẩu) hoặc bản chép file database (`.db`). **Thư viện lệnh ▸ Nhập…** nạp lại một trong hai, chọn gộp hoặc thay thế toàn bộ. **Cài đặt ▸ Sao lưu** gom các việc này vào một chỗ, và còn sao lưu được riêng ghi chú hoặc riêng lệnh (kèm giải nghĩa, từ đồng nghĩa và quy tắc); bản sao lưu riêng phần đó khi khôi phục chỉ được gộp vào, không bao giờ thay thế cả thư viện.
 
 **Có hay không mật khẩu: bạn chọn** (từ 0.2.1). Khi sao lưu đầy đủ, Cmdex hỏi bạn muốn giữ file thế nào:
 
