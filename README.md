@@ -224,7 +224,7 @@ A rule gives a name (`LABEL-1`) or hides the value (`••••••`). Every
 - **To terminal**: the request as one command, PowerShell (`Invoke-WebRequest`) or `curl`, pasted into Cmdex's terminal for you to read and run. Its cookies and credentials are hidden in the log and never kept with collected commands; once run, the shell's own history may keep them.
 - **Log to Cmdex**: the request and response added to a "Webdex" tab of the masked log.
 
-The browser has a temporary profile (cookies, cache, history) deleted when Webdex closes; 🧹 deletes the cookies and storage at once. Its traffic goes through a proxy inside Webdex that listens on this computer only, with a certificate authority made in memory for this session: only Webdex's browser trusts it, nothing is added to Windows. Webdex keeps its history in memory only, never opens your library and can ask Cmdex for two things only: paste a command, add to the masked log. Sites whose certificate is not valid (devices with a self-signed certificate) are refused for now; trusting a device's own certificate comes in a later version.
+The browser has a temporary profile (cookies, cache, history) deleted when Webdex closes; 🧹 deletes the cookies and storage at once. Its traffic goes through a proxy inside Webdex that listens on this computer only, with a certificate authority made in memory for this session: only Webdex's browser trusts it, nothing is added to Windows. Webdex keeps its history in memory only, never opens your library and can ask Cmdex for two things only: paste a command, add to the masked log. Sites whose certificate is not valid (devices with a self-signed certificate) are refused for now; trusting a device's own certificate comes in a later version. What comes next: [Webdex roadmap](docs/webdex-roadmap.md).
 
 ### Packs
 
@@ -431,7 +431,7 @@ Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong **một cửa sổ r
 - **Sang terminal**: request thành một lệnh, PowerShell (`Invoke-WebRequest`) hoặc `curl`, dán vào terminal của Cmdex để bạn đọc rồi tự chạy. Cookie và thông tin đăng nhập trong đó được che trong log và không bao giờ được lưu cùng các lệnh thu thập; khi đã chạy, lịch sử của chính shell có thể giữ chúng.
 - **Log sang Cmdex**: request và response được thêm vào tab "Webdex" của log đã che.
 
-Trình duyệt dùng một hồ sơ tạm (cookie, cache, lịch sử), bị xoá khi đóng Webdex; nút 🧹 xoá cookie và bộ nhớ trang ngay lập tức. Lưu lượng của nó đi qua một proxy bên trong Webdex, chỉ nghe trên máy này, với một CA tạo trong bộ nhớ cho riêng phiên đó: chỉ trình duyệt của Webdex tin nó, không có gì được thêm vào Windows. Webdex giữ lịch sử trong bộ nhớ, không bao giờ mở thư viện của bạn và chỉ được nhờ Cmdex hai việc: dán một lệnh, thêm vào log đã che. Trang có chứng chỉ không hợp lệ (thiết bị dùng chứng chỉ tự ký) hiện bị từ chối; tin chứng chỉ riêng của thiết bị sẽ có ở bản sau.
+Trình duyệt dùng một hồ sơ tạm (cookie, cache, lịch sử), bị xoá khi đóng Webdex; nút 🧹 xoá cookie và bộ nhớ trang ngay lập tức. Lưu lượng của nó đi qua một proxy bên trong Webdex, chỉ nghe trên máy này, với một CA tạo trong bộ nhớ cho riêng phiên đó: chỉ trình duyệt của Webdex tin nó, không có gì được thêm vào Windows. Webdex giữ lịch sử trong bộ nhớ, không bao giờ mở thư viện của bạn và chỉ được nhờ Cmdex hai việc: dán một lệnh, thêm vào log đã che. Trang có chứng chỉ không hợp lệ (thiết bị dùng chứng chỉ tự ký) hiện bị từ chối; tin chứng chỉ riêng của thiết bị sẽ có ở bản sau. Các giai đoạn tiếp theo: [lộ trình Webdex](docs/webdex-roadmap.md#tiếng-việt).
 
 ### Log đã che
 

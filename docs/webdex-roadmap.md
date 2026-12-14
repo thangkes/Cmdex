@@ -1,0 +1,79 @@
+# Webdex roadmap
+
+[English](#english) · [Tiếng Việt](#tiếng-việt)
+
+## English
+
+Webdex is Cmdex's web testing window. It is built in phases; each one is tested, reviewed for security and released like any Cmdex version. Webdex never uses Cmdex's database, whatever the phase.
+
+### Phase 1: everyday use (0.2.6, done)
+
+- Browser and dashboard in one window (draggable split), browser detachable to its own window; sizes follow the window and Ctrl + / − / 0.
+- Intercepting proxy on 127.0.0.1, in-memory certificate authority trusted only by Webdex's browser, temporary browser profile deleted on close.
+- History (filters, hide static files, coloured headers, credentials marked, JSON indented), scope, Edge background traffic not recorded.
+- Intercept (hold, edit, forward, drop), Repeater (tabs).
+- To Cmdex: a request as a PowerShell or `curl` command pasted into the terminal; requests added to the masked log.
+- Everything in memory only.
+
+### Phase 2: analyse and keep
+
+- **Projects**: save the history to a file of its own, encrypted with a password if you choose; never in Cmdex's database.
+- **Payloads from the Cmdex library** (the third link to Cmdex).
+- **Decoder**: Base64, URL, HTML, hex, JWT decoding.
+- **Comparer**: the differences between two responses.
+- **Site map**: paths as a tree per host.
+- **Match and replace**: change headers and bodies on the way by declared rules (never scripts).
+- **Passive checks**, reading traffic only, sending nothing: cookies without security flags, missing CSP/HSTS, open CORS, server versions shown, tokens in URLs.
+- WebSocket messages recorded; HAR export.
+- **Self-signed certificates** (routers, cameras): show the fingerprint and trust that one device after you confirm.
+- Larger downloads streamed instead of read whole (today: up to 64 MB).
+
+### Phase 3: active testing
+
+Only inside the declared scope, with a rate limit.
+
+- **Intruder-lite**: mark positions, run a payload list, sort results by length or status.
+- **Selected active checks**: open redirect, reflected parameters (signs of XSS), SQL errors in responses, IDOR by changing IDs.
+- **Session handling**: refresh an expired token automatically.
+- **Report**: findings gathered as Markdown/PDF, with weaknesses and limits stated plainly.
+- **Linux**: the same features with WebKitGTK.
+
+Ideas not yet placed: a password on the local proxy, so no other program on the computer can use it while Webdex is open.
+
+## Tiếng Việt
+
+Webdex là cửa sổ kiểm thử web của Cmdex. Nó được làm theo từng giai đoạn; mỗi giai đoạn đều được kiểm thử, đánh giá bảo mật và phát hành như mọi phiên bản Cmdex. Ở giai đoạn nào Webdex cũng không dùng database của Cmdex.
+
+### Giai đoạn 1: dùng hằng ngày (0.2.6, đã xong)
+
+- Trình duyệt và bảng điều khiển chung một cửa sổ (kéo thanh giữa), tách trình duyệt ra cửa sổ riêng được; cỡ chữ theo cửa sổ và Ctrl + / − / 0.
+- Proxy chặn bắt trên 127.0.0.1, CA tạo trong bộ nhớ và chỉ trình duyệt Webdex tin, hồ sơ trình duyệt tạm xoá khi đóng.
+- Lịch sử (lọc, ẩn file tĩnh, tô màu header, đánh dấu thông tin đăng nhập, thụt lề JSON), phạm vi, không ghi lưu lượng nền của Edge.
+- Intercept (giữ, sửa, gửi đi, huỷ), Repeater (nhiều tab).
+- Sang Cmdex: request thành lệnh PowerShell hoặc `curl` dán vào terminal; request thêm vào log đã che.
+- Mọi thứ chỉ nằm trong bộ nhớ.
+
+### Giai đoạn 2: phân tích và lưu lại
+
+- **Dự án**: lưu lịch sử ra file riêng, mã hoá bằng mật khẩu nếu bạn chọn; không bao giờ nằm trong database Cmdex.
+- **Payload từ thư viện Cmdex** (chiều nối thứ ba với Cmdex).
+- **Decoder**: Base64, URL, HTML, hex, giải mã JWT.
+- **Comparer**: so khác biệt giữa hai response.
+- **Site map**: cây đường dẫn theo từng host.
+- **Luật sửa**: tự đổi header và nội dung theo luật khai báo (không bao giờ là script).
+- **Phát hiện thụ động**, chỉ đọc lưu lượng, không gửi thêm gì: cookie thiếu cờ bảo mật, thiếu CSP/HSTS, CORS mở, lộ phiên bản server, token nằm trong URL.
+- Ghi lại tin nhắn WebSocket; xuất HAR.
+- **Chứng chỉ tự ký** (router, camera): hiện dấu vân tay và tin riêng thiết bị đó sau khi bạn xác nhận.
+- Tải file lớn theo dòng thay vì đọc hết một lần (hiện tại tối đa 64 MB).
+
+### Giai đoạn 3: kiểm thử chủ động
+
+Chỉ trong phạm vi đã khai báo, có giới hạn tốc độ.
+
+- **Intruder rút gọn**: đánh dấu vị trí, chạy danh sách payload, xếp kết quả theo độ dài hoặc mã.
+- **Kiểm tra chủ động có chọn lọc**: open redirect, tham số bị phản chiếu (dấu hiệu XSS), lỗi SQL trong response, IDOR bằng cách đổi ID.
+- **Phiên đăng nhập**: tự làm mới token hết hạn.
+- **Báo cáo**: gom phát hiện thành Markdown/PDF, ghi rõ cả điểm yếu và giới hạn.
+- **Linux**: cùng tính năng, dùng WebKitGTK.
+
+Ý tưởng chưa xếp giai đoạn: đặt mật khẩu cho proxy cục bộ, để không chương trình nào khác trên máy dùng được nó khi Webdex đang mở.
