@@ -157,7 +157,7 @@ For interface work without the desktop shell: `CMDEX_DB=./tmp/cmdex.db go run ./
 
 ### Moving to another computer
 
-**Library ▸ Export…** saves a full backup (`.json`: commands, explanations, rules, synonyms, connections, collected lines, notes and their images, settings — never passwords) or a copy of the database file (`.db`). **Library ▸ Import…** loads either one, merging into your library or replacing it.
+**Library ▸ Export…** saves a full backup (`.json`: commands, explanations, rules, synonyms, connections, collected lines, notes and their images, settings — never passwords) or a copy of the database file (`.db`). **Library ▸ Import…** loads either one, merging into your library or replacing it. **Settings ▸ Backups** does the same in one place, and can also back up only your notes or only your commands (with their explanations, synonyms and rules); those are merged in when restored, never replacing the library.
 
 **With or without a password: you choose** (since 0.2.1). A full backup asks how to keep it:
 

@@ -208,3 +208,60 @@ func TestParseBackupRejects(t *testing.T) {
 		t.Fatal("pack accepted as backup")
 	}
 }
+
+// A backup of one part holds only that part, and is merged in, never used
+// to replace a library.
+func TestBackupParts(t *testing.T) {
+	a := open(t)
+	fill(t, a)
+	if _, err := a.AddNote("note one", ""); err != nil {
+		t.Fatal(err)
+	}
+	full, _ := a.ExportBackup("")
+
+	notes, err := full.Only(BackupNotes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if notes.Part != BackupNotes || len(notes.Notes) != 1 || len(notes.Commands)+len(notes.Connections)+len(notes.Collected)+len(notes.Settings) != 0 {
+		t.Fatalf("notes backup holds more than notes: %+v", notes)
+	}
+	cmds, _ := full.Only(BackupCommands)
+	if cmds.Part != BackupCommands || len(cmds.Commands) == 0 || len(cmds.Notes)+len(cmds.Connections)+len(cmds.Collected)+len(cmds.Settings) != 0 {
+		t.Fatalf("commands backup holds the wrong things: %+v", cmds)
+	}
+	if _, err := full.Only("other"); err == nil {
+		t.Fatal("unknown part accepted")
+	}
+
+	// through JSON, as the file would be
+	data, _ := json.Marshal(notes)
+	back, err := ParseBackup(data)
+	if err != nil || back.Part != BackupNotes {
+		t.Fatalf("part lost in the file: %v %q", err, back.Part)
+	}
+
+	dst := open(t)
+	dst.SaveCommand(Command{Name: "Only here", Platform: Windows, Template: "dir"})
+	before := counts(t, dst)
+	if _, err := dst.ImportBackup(back, true); err != ErrPartReplace {
+		t.Fatalf("replace with a notes backup: %v", err)
+	}
+	if got := counts(t, dst); got["commands"] != before["commands"] {
+		t.Fatal("a refused replace changed the library")
+	}
+	r, err := dst.ImportBackup(back, false)
+	if err != nil || r.Notes != 1 {
+		t.Fatalf("merge notes: %v %+v", err, r)
+	}
+	if got := counts(t, dst); got["commands"] != before["commands"] {
+		t.Fatal("merging notes changed the commands")
+	}
+	if _, err := dst.ImportBackup(cmds, false); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := dst.Notes("")
+	if len(list) != 1 {
+		t.Fatalf("merging commands changed the notes: %d", len(list))
+	}
+}

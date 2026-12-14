@@ -142,10 +142,10 @@ func TestSealedBackupRoundTrip(t *testing.T) {
 	}
 	dir := t.TempDir()
 	sealed, plain := filepath.Join(dir, "sealed.json"), filepath.Join(dir, "plain.json")
-	if err := a.writeBackup(sealed, "mật khẩu đủ dài"); err != nil {
+	if err := a.writeBackup(sealed, "mật khẩu đủ dài", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.writeBackup(plain, ""); err != nil {
+	if err := a.writeBackup(plain, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(sealed)
@@ -155,7 +155,7 @@ func TestSealedBackupRoundTrip(t *testing.T) {
 	if raw, _ := os.ReadFile(plain); !strings.Contains(string(raw), "witness-note") {
 		t.Fatal("the plain backup should hold the note in clear")
 	}
-	if err := a.writeBackup(filepath.Join(dir, "x.json"), "short"); err == nil {
+	if err := a.writeBackup(filepath.Join(dir, "x.json"), "short", ""); err == nil {
 		t.Error("a short password was accepted")
 	}
 

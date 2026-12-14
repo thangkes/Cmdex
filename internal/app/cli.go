@@ -100,7 +100,7 @@ func transferCLI(out io.Writer, op, file string, replace, sealed bool) int {
 							break
 						}
 					}
-					err = a.writeBackup(file, pw)
+					err = a.writeBackup(file, pw, "")
 				}
 				if err == nil {
 					fmt.Fprintln(out, "exported to", file)

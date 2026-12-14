@@ -119,7 +119,19 @@ async function openSettings() {
   } else {
     body.push(h("p", { class: "soft" }, t("settings.autostartNo")));
   }
+  // backups: one part or all of it, and restoring one (always asks first).
+  // Settings closes first, then the chosen action opens its own dialogs.
+  let then = null;
+  const act = (label, hint, fn) => h("div", { class: "settings-act" },
+    h("button", { type: "button", class: "btn", onclick: () => { then = fn; document.querySelector("#dialog .actions .btn").click(); } }, label),
+    h("span", { class: "note" }, hint));
+  body.push(h("h4", { class: "settings-h" }, t("settings.backup")),
+    act(t("settings.backupNotes"), t("settings.backupNotesD"), () => backupPart("notes")),
+    act(t("settings.backupCommands"), t("settings.backupCommandsD"), () => backupPart("commands")),
+    act(t("settings.backupAll"), t("settings.backupAllD"), () => backupPart("")),
+    act(t("settings.restore"), t("settings.restoreD"), () => importAny()));
   await dialog(t("settings.title"), h("div", { class: "settings" }, body), [{ label: t("common.ok"), pri: true, value: true }]);
+  if (then) then();
 }
 
 function initProtection() {

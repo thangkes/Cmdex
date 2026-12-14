@@ -185,17 +185,17 @@ async function importAny() {
     catch (e) { password = "x"; if (!/wrong password/i.test(errText(e))) { setStatus(errText(e), true); return; } }
   }
   const body = [
-    h("p", { class: "soft" }, t("io.kind." + pv.kind), pv.sealed ? " " + t("io.sealedOpened") : ""),
+    h("p", { class: "soft" }, pv.part ? t("io.kind.part." + pv.part) : t("io.kind." + pv.kind), pv.sealed ? " " + t("io.sealedOpened") : ""),
     h("p", { class: "mono", style: { wordBreak: "break-all", fontSize: "12px", margin: 0 } }, pv.path),
     h("ul", { class: "soft", style: { margin: 0, paddingLeft: "18px", lineHeight: 1.7 } },
       h("li", {}, t("io.count.commands", { n: pv.commands })),
       h("li", {}, t("io.count.explains", { n: pv.explains })),
       pv.kind !== "pack" ? [h("li", {}, t("io.count.connections", { n: pv.connections })), h("li", {}, t("io.count.collected", { n: pv.collected })), h("li", {}, t("io.count.notes", { n: pv.notes || 0 }))] : null),
     pv.exported ? h("p", { class: "note" }, t("io.exported", { when: new Date(pv.exported).toLocaleString(), app: pv.app || "?" })) : null,
-    pv.kind !== "pack" ? h("p", { class: "note" }, t("io.modes")) : null,
+    pv.kind !== "pack" ? h("p", { class: "note" }, pv.part ? t("io.modesPart") : t("io.modes")) : null,
   ];
   const buttons = [{ label: t("common.cancel"), value: null }];
-  if (pv.kind !== "pack") buttons.push({ label: t("io.replace"), danger: true, value: "replace" });
+  if (pv.kind !== "pack" && !pv.part) buttons.push({ label: t("io.replace"), danger: true, value: "replace" });
   buttons.push({ label: t("io.merge"), pri: true, value: "merge" });
   const mode = await dialog(t("io.importTitle"), body, buttons);
   if (!mode) return;
@@ -203,7 +203,8 @@ async function importAny() {
   try {
     const r = await api.ImportFrom(pv.path, mode === "replace", pv.sealed ? password : "");
     await dialog(t("io.doneTitle"), h("p", { class: "soft" }, t("io.done", r)), [{ label: t("common.ok"), pri: true, value: true }]);
-    if (pv.kind !== "pack") location.reload(); // language, theme and every list may have changed
+    if (pv.kind !== "pack" && !pv.part) location.reload(); // language, theme and every list may have changed
+    else if (pv.part === "notes") { if (typeof notesLoad === "function") notesLoad(); }
     else renderLibrary();
   } catch (e) { setStatus(errText(e), true); }
 }
@@ -226,8 +227,19 @@ async function exportMenu() {
     if (kind === "backup") {
       const pw = await backupPassword();
       if (pw === null) return;
-      path = await api.ExportBackupFile(pw);
+      path = await api.ExportBackupFile(pw, "");
     } else path = await { db: api.ExportDatabaseFile, pack: api.ExportPackFile }[kind]();
+    if (path) setStatus(t("lib.exported", { p: path }));
+  } catch (e) { setStatus(errText(e), true); }
+}
+
+// backupPart saves one part of the library (notes or commands), or all of
+// it (""), after asking how it is protected.
+async function backupPart(part) {
+  const pw = await backupPassword();
+  if (pw === null) return;
+  try {
+    const path = await api.ExportBackupFile(pw, part);
     if (path) setStatus(t("lib.exported", { p: path }));
   } catch (e) { setStatus(errText(e), true); }
 }

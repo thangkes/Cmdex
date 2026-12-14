@@ -41,6 +41,38 @@ type Backup struct {
 	Settings    map[string]string   `json:"settings"`
 	BaseState   []BaseState         `json:"baseState"`
 	Notes       []Note              `json:"notes,omitempty"`
+	// Part is set on a backup of one part of the library (BackupNotes,
+	// BackupCommands); such a backup is only ever merged in.
+	Part string `json:"part,omitempty"`
+}
+
+// Parts of the library a backup can hold alone.
+const (
+	BackupNotes    = "notes"
+	BackupCommands = "commands"
+)
+
+// ErrPartReplace refuses to replace a library with a backup of one part:
+// everything else would be lost.
+var ErrPartReplace = errors.New("this backup holds only part of a library: it can be merged in, not replace it")
+
+// Only keeps one part of a full backup: the notes (with their images), or
+// the commands (with their explanations, synonyms, rules and what was done
+// to the starter commands). "" keeps everything.
+func (b Backup) Only(part string) (Backup, error) {
+	switch part {
+	case "":
+		return b, nil
+	case BackupNotes:
+		return Backup{Format: b.Format, Version: b.Version, Exported: b.Exported, App: b.App, Part: part,
+			Commands: []Command{}, Explain: []Explain{}, Synonyms: map[string][]string{}, Rules: []Rule{}, Connections: []Connection{},
+			Collected: []BackupCollected{}, Settings: map[string]string{}, BaseState: []BaseState{}, Notes: b.Notes}, nil
+	case BackupCommands:
+		return Backup{Format: b.Format, Version: b.Version, Exported: b.Exported, App: b.App, Part: part,
+			Commands: b.Commands, Explain: b.Explain, Synonyms: b.Synonyms, Rules: b.Rules, Connections: []Connection{},
+			Collected: []BackupCollected{}, Settings: map[string]string{}, BaseState: b.BaseState}, nil
+	}
+	return Backup{}, errors.New("unknown backup part")
 }
 
 // BaseState is what the user did to one default: Kind "command" (Key is
@@ -275,6 +307,9 @@ func (s *Store) importBackup(b Backup, replace bool) (BackupResult, error) {
 	var r BackupResult
 	if b.Format != BackupFormat {
 		return r, errors.New("not a Cmdex backup")
+	}
+	if b.Part != "" && replace {
+		return r, ErrPartReplace
 	}
 	idx, _ := s.defaultIndex()
 	haveConns, err := s.Connections() // compared in clear: their columns are sealed

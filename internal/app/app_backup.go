@@ -28,6 +28,7 @@ type ImportPreview struct {
 	Exported    string `json:"exported"`
 	App         string `json:"app"`
 	Notes       int    `json:"notes"`
+	Part        string `json:"part"`   // "" a full backup, else notes or commands only (merged in only)
 	Sealed      bool   `json:"sealed"` // protected by a password
 	Locked      bool   `json:"locked"` // sealed, and no (right) password given yet
 }
@@ -101,7 +102,7 @@ func (l loaded) preview(path string) ImportPreview {
 	}
 	b := l.backup
 	pv.Commands, pv.Explains, pv.Connections, pv.Collected = len(b.Commands), len(b.Explain), len(b.Connections), len(b.Collected)
-	pv.Exported, pv.App, pv.Notes = b.Exported, b.App, len(b.Notes)
+	pv.Exported, pv.App, pv.Notes, pv.Part = b.Exported, b.App, len(b.Notes), b.Part
 	return pv
 }
 
@@ -155,18 +156,26 @@ func (a *App) ImportFrom(path string, replace bool, password string) (store.Back
 
 func stamp() string { return time.Now().Format("2006-01-02") }
 
-// ExportBackupFile saves the whole library as a JSON backup: plain, or
-// sealed with password when one is given (the user chooses).
-func (a *App) ExportBackupFile(password string) (string, error) {
+// ExportBackupFile saves the library as a JSON backup: plain, or sealed
+// with password when one is given (the user chooses). part is "" for the
+// whole library, or store.BackupNotes / store.BackupCommands for one part.
+func (a *App) ExportBackupFile(password, part string) (string, error) {
 	if a.ctx == nil {
 		return "", errNoDialogs
 	}
 	if password != "" && utf8.RuneCountInString(password) < store.MinBackupPassword {
 		return "", store.ErrShortBackupPassword
 	}
-	name := "cmdex-backup-" + stamp() + ".json"
+	if _, err := (store.Backup{}).Only(part); err != nil {
+		return "", err
+	}
+	what := "backup"
+	if part != "" {
+		what = part
+	}
+	name := "cmdex-" + what + "-" + stamp() + ".json"
 	if password != "" {
-		name = "cmdex-backup-" + stamp() + "-protected.json"
+		name = "cmdex-" + what + "-" + stamp() + "-protected.json"
 	}
 	path, err := wr.SaveFileDialog(a.ctx, wr.SaveDialogOptions{
 		Title: "Cmdex", DefaultFilename: name,
@@ -175,11 +184,15 @@ func (a *App) ExportBackupFile(password string) (string, error) {
 	if err != nil || path == "" {
 		return "", err
 	}
-	return path, a.writeBackup(path, password)
+	return path, a.writeBackup(path, password, part)
 }
 
-func (a *App) writeBackup(path, password string) error {
-	b, err := a.store.ExportBackup(Version)
+func (a *App) writeBackup(path, password, part string) error {
+	full, err := a.store.ExportBackup(Version)
+	if err != nil {
+		return err
+	}
+	b, err := full.Only(part)
 	if err != nil {
 		return err
 	}
