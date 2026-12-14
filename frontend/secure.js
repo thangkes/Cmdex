@@ -125,6 +125,36 @@ async function openSettings() {
   const act = (label, hint, fn) => h("div", { class: "settings-act" },
     h("button", { type: "button", class: "btn", onclick: () => { then = fn; document.querySelector("#dialog .actions .btn").click(); } }, label),
     h("span", { class: "note" }, hint));
+  // updates: check now, install what was found, and the periodic check.
+  if (App.info.updates) {
+    const state = h("span", { class: "note" }, t("settings.updateCur", { v: App.info.version }));
+    const check = h("button", { type: "button", class: "btn" }, t("settings.updateCheck"));
+    check.onclick = async () => {
+      if (check.dataset.v) { then = () => installUpdate(JSON.parse(check.dataset.r)); document.querySelector("#dialog .actions .btn").click(); return; }
+      check.disabled = true;
+      state.textContent = t("settings.updateChecking");
+      try {
+        const r = await api.CheckUpdate();
+        if (r) {
+          check.dataset.v = r.version;
+          check.dataset.r = JSON.stringify(r);
+          check.textContent = t("update.install");
+          check.classList.add("pri");
+          state.textContent = t("settings.updateNew", { cur: App.info.version, v: r.version });
+          offerUpdate(r);
+        } else {
+          state.textContent = t("settings.updateLatest", { v: App.info.version });
+        }
+      } catch (e) {
+        state.textContent = t("settings.updateErr", { err: errText(e) });
+      }
+      check.disabled = false;
+    };
+    const auto = (await api.Setting("update.check", "1").catch(() => "1")) === "1";
+    body.push(h("h4", { class: "settings-h" }, t("settings.update")),
+      h("div", { class: "settings-act" }, check, state),
+      sw(t("settings.updateAuto"), t("settings.updateAutoHint"), auto, on => api.SetSetting("update.check", on ? "1" : "0").catch(e => setStatus(errText(e), true))));
+  }
   body.push(h("h4", { class: "settings-h" }, t("settings.backup")),
     act(t("settings.backupNotes"), t("settings.backupNotesD"), () => backupPart("notes")),
     act(t("settings.backupCommands"), t("settings.backupCommandsD"), () => backupPart("commands")),

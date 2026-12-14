@@ -24,6 +24,7 @@ a { color: var(--accent); }
 .nav .nav-webdex { margin-left: 6px; color: var(--soft); border: 1px solid var(--line-2); padding: 6px 12px; }
 .nav .nav-webdex:hover { color: var(--text); border-color: var(--line-3); }
 .nav .nav-webdex.on { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 1100px) { .nav .nav-webdex span { display: none; } .nav .nav-webdex { padding: 6px 9px; } }
 .badge { background: var(--info); color: var(--on-accent); font-size: 11px; font-weight: 600; border-radius: 999px; padding: 0 7px; }
 .env { font-size: 12px; color: var(--soft); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 8px; padding: 5px 9px; }
 .update { border: 1px solid var(--accent); background: var(--warn-bg); color: var(--code); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; }

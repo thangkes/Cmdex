@@ -27,7 +27,7 @@
 - **Keep notes like chat messages.** The bubble in the corner (Ctrl+Shift+N) opens the notes in a window of their own, beside Cmdex; it holds formatted text, tasks, code with colours and images, encrypted in your library; find with match count, pin a note to a file on the map. See [Notes](#notes).
 - **Share a terminal without its secrets.** **Masked log** (above the terminal) opens a second window that shows the terminal's output with passwords, keys, IP and MAC addresses, serial numbers, user and host names masked (`IP-1`, `SN-2`, `••••••`), ready for screen sharing while Cmdex's own window stays protected. Select text there and choose **Mask this too** to add a rule. The output is kept in memory only and erased when you close the tab. See [Masked log](#masked-log).
 - **Test a website** (Windows). **Webdex** in the menu opens a browser whose every request and response is recorded, can be held and changed before it goes out (Intercept) and sent again (Repeater), in place of a separate intercepting proxy. A request goes to the terminal as a `curl` or PowerShell command, or to the masked log. It keeps nothing on disk and never touches your library. See [Webdex](#webdex).
-- **English and Vietnamese interface**, five color themes, self-update from GitHub releases (checksum-verified). **Settings** (the gear) can open Cmdex when you sign in to Windows or Linux; it is off until you turn it on.
+- **English and Vietnamese interface**, five color themes, self-update from GitHub releases (checksum-verified). **Settings** (the gear) can open Cmdex when you sign in to Windows or Linux; it is off until you turn it on. It also checks for a new version on demand (**Settings ▸ Updates**) and can turn the automatic check off.
 
 ### Install
 
@@ -255,7 +255,7 @@ License: [MIT](LICENSE).
 - **Ghi chú như nhắn tin.** Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong một cửa sổ riêng cạnh Cmdex; lưu chữ có định dạng, việc cần làm, code tô màu và ảnh, được mã hoá trong thư viện; tìm có đếm số kết quả, gắn ghi chú với file trên bản đồ. Xem [Ghi chú](#ghi-chú).
 - **Kiểm thử trang web** (Windows). **Webdex** trên menu mở một trình duyệt mà mọi request và response đều được ghi lại, có thể giữ lại và sửa trước khi gửi đi (Intercept) và gửi lại (Repeater), thay cho một proxy chặn bắt riêng. Một request có thể đưa sang terminal thành lệnh `curl` hoặc PowerShell, hoặc sang log đã che. Webdex không lưu gì xuống ổ đĩa và không đụng tới thư viện của bạn. Xem [Webdex](#webdex-1).
 - **Chia sẻ terminal mà không lộ bí mật.** **Log đã che** (phía trên terminal) mở một cửa sổ thứ hai hiện đầu ra của terminal với mật khẩu, khoá, địa chỉ IP và MAC, số serial, tên người dùng và tên máy đã được che (`IP-1`, `SN-2`, `••••••`), sẵn để chia sẻ màn hình trong khi cửa sổ chính của Cmdex vẫn được bảo vệ. Bôi đen chữ ở đó rồi chọn **Che thêm đoạn này** để thêm luật. Đầu ra chỉ nằm trong bộ nhớ và bị xoá khi đóng tab. Xem [Log đã che](#log-đã-che).
-- **Giao diện tiếng Việt và tiếng Anh**, 5 theme màu, tự cập nhật từ GitHub (có kiểm tra mã băm). **Cài đặt** (bánh răng) cho phép mở Cmdex khi đăng nhập Windows hoặc Linux; mặc định tắt cho đến khi bạn bật.
+- **Giao diện tiếng Việt và tiếng Anh**, 5 theme màu, tự cập nhật từ GitHub (có kiểm tra mã băm). **Cài đặt** (bánh răng) cho phép mở Cmdex khi đăng nhập Windows hoặc Linux; mặc định tắt cho đến khi bạn bật. Ở đó còn kiểm tra bản mới khi bạn bấm (**Cài đặt ▸ Cập nhật**) và tắt được việc tự kiểm tra.
 
 ### Cài đặt
 

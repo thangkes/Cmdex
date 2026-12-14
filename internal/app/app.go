@@ -141,12 +141,13 @@ type Info struct {
 	Locked   string   `json:"locked"` // "", "create", "password" or "lost"
 	Shell    string   `json:"shell"`
 	Hostname string   `json:"hostname"`
+	Updates  bool     `json:"updates"` // false: this build is not updated from releases
 }
 
 // Init returns the start-up information.
 func (a *App) Init() Info {
 	host, _ := os.Hostname()
-	info := Info{Version: Version, OS: runtime.GOOS, DBError: a.dbErr, Hostname: host, Locked: a.locked}
+	info := Info{Version: Version, OS: runtime.GOOS, DBError: a.dbErr, Hostname: host, Locked: a.locked, Updates: Updates != "off"}
 	info.DBPath, _ = store.DefaultPath()
 	if a.store == nil {
 		info.Lang, info.Theme = systemLang(), "graphite"

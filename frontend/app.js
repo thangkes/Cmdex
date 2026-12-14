@@ -45,17 +45,25 @@ function offerUpdate(r) {
   const b = document.getElementById("updateBtn");
   b.hidden = false;
   b.textContent = t("update.button", { v: r.version });
-  b.onclick = async () => {
-    const ok = await dialog(t("update.title", { v: r.version }), [
-      h("p", { class: "soft" }, t("update.text", { cur: App.info.version, v: r.version })),
-      r.notes ? h("pre", { class: "preview", style: { maxHeight: "240px", overflow: "auto", color: "var(--text-2)" } }, r.notes) : null,
-    ], [{ label: t("common.later"), value: false }, { label: t("update.install"), pri: true, value: true }]);
-    if (!ok) return;
-    b.disabled = true;
-    b.textContent = t("update.downloading");
-    try { await api.ApplyUpdate(); }
-    catch (e) { setStatus(t("update.fail", { err: errText(e) }), true); b.disabled = false; b.textContent = t("update.button", { v: r.version }); }
-  };
+  b.onclick = () => installUpdate(r);
+}
+
+// installUpdate shows what the release brings and, on OK, downloads
+// (checksum-verified) and installs it; Cmdex restarts.
+async function installUpdate(r) {
+  const b = document.getElementById("updateBtn");
+  const ok = await dialog(t("update.title", { v: r.version }), [
+    h("p", { class: "soft" }, t("update.text", { cur: App.info.version, v: r.version })),
+    r.notes ? h("pre", { class: "preview", style: { maxHeight: "240px", overflow: "auto", color: "var(--text-2)" } }, r.notes) : null,
+  ], [{ label: t("common.later"), value: false }, { label: t("update.install"), pri: true, value: true }]);
+  if (!ok) return;
+  b.hidden = false;
+  b.onclick = () => installUpdate(r);
+  b.disabled = true;
+  b.textContent = t("update.downloading");
+  setStatus(t("update.downloading"));
+  try { await api.ApplyUpdate(); }
+  catch (e) { setStatus(t("update.fail", { err: errText(e) }), true); b.disabled = false; b.textContent = t("update.button", { v: r.version }); }
 }
 
 // unlockFlow asks what the locked database needs: a new master password
@@ -118,6 +126,7 @@ async function start() {
   initWork();
   initProtection();
   initNotes();
+  initWebdex();
   await setLang(App.lang);
   showView("work");
   refreshCollectBadge();
