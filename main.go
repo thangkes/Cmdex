@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"sync"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/thangkes/cmdex/internal/app"
 	"github.com/thangkes/cmdex/internal/viewer"
+	"github.com/thangkes/cmdex/internal/webdex"
 )
 
 //go:embed all:frontend
@@ -29,6 +32,9 @@ var icon []byte
 
 //go:embed build/notesicon.png
 var notesIcon []byte
+
+//go:embed build/webdexicon.png
+var webdexIcon []byte
 
 func main() {
 	if w, ok := windowKinds[argOne()]; ok {
@@ -77,13 +83,18 @@ type window struct {
 	protect       bool // follows Cmdex's screen-capture protection
 	// own: a taskbar button of its own (this app ID and icon, the program
 	// name on Linux) instead of sharing Cmdex's
-	own  string
-	icon []byte
+	own     string
+	icon    []byte
+	program string
+	// webdex: Webdex's service is bound too (its proxy, browser and
+	// history, all in this process)
+	webdex bool
 }
 
 var windowKinds = map[string]window{
 	"--viewer": {page: "viewer.html", title: "Cmdex · log", width: 1000, height: 720, minW: 520, minH: 360},
-	"--notes":  {page: "notes.html", title: "Cmdex · notes", width: 480, height: 760, minW: 360, minH: 420, protect: true, own: "Cmdex.Notes", icon: notesIcon},
+	"--notes":  {page: "notes.html", title: "Cmdex · notes", width: 480, height: 760, minW: 360, minH: 420, protect: true, own: "Cmdex.Notes", icon: notesIcon, program: "cmdex-notes"},
+	"--webdex": {page: "webdex.html", title: "Webdex", width: 1400, height: 880, minW: 760, minH: 480, own: "Cmdex.Webdex", icon: webdexIcon, program: "cmdex-webdex", webdex: true},
 }
 
 // runWindow runs a window Cmdex starts: the same page files with the
@@ -96,9 +107,24 @@ func runWindow(w window) {
 	}
 	var ctx context.Context
 	ready := make(chan struct{})
+	// shutdown (Webdex: its browser and proxy) runs before Wails quits, off
+	// the window's thread: the browser's window belongs to that thread too
+	var shutdown func()
+	var closing sync.Once
+	var closed atomic.Bool
+	quit := func() {
+		<-ready
+		closing.Do(func() {
+			if shutdown != nil {
+				shutdown()
+			}
+		})
+		closed.Store(true)
+		wr.Quit(ctx)
+	}
 	h := viewer.Hooks{
 		Emit: func(name string, data ...any) { wr.EventsEmit(ctx, name, data...) },
-		Quit: func() { <-ready; wr.Quit(ctx) },
+		Quit: quit,
 		Focus: func() {
 			<-ready
 			wr.WindowUnminimise(ctx)
@@ -114,7 +140,15 @@ func runWindow(w window) {
 	winIcon, program := icon, "cmdex"
 	if w.own != "" {
 		app.OwnTaskbarButton(w.own, w.icon)
-		winIcon, program = w.icon, "cmdex-notes"
+		winIcon, program = w.icon, w.program
+	}
+	bind := []any{b}
+	winOpts := &windows.Options{WebviewIsTransparent: false, WindowIsTranslucent: false}
+	if w.webdex {
+		svc := webdex.NewService(func(name string, data ...any) { <-ready; wr.EventsEmit(ctx, name, data...) })
+		bind = append(bind, svc)
+		winOpts.WindowClassName = webdex.WindowClass // its browser finds the window by it
+		shutdown = svc.Shutdown
 	}
 	err = wails.Run(&options.App{
 		Title:            w.title,
@@ -129,9 +163,16 @@ func runWindow(w window) {
 			close(ready)
 			go b.Serve(os.Stdin)
 		},
-		Bind:        []any{b},
+		OnBeforeClose: func(context.Context) bool {
+			if shutdown == nil || closed.Load() {
+				return false
+			}
+			go quit() // closes the browser first, then the window
+			return true
+		},
+		Bind:        bind,
 		DragAndDrop: &options.DragAndDrop{DisableWebViewDrop: true},
-		Windows:     &windows.Options{WebviewIsTransparent: false, WindowIsTranslucent: false},
+		Windows:     winOpts,
 		Linux:       &linux.Options{Icon: winIcon, ProgramName: program},
 	})
 	if err != nil {

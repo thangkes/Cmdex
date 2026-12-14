@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webdex</title>
+<link rel="stylesheet" href="webdex.css">
+</head>
+<body class="wdx">
+<header class="wtop">
+  <span class="wlogo" aria-label="Webdex"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"></circle><path d="M3 10h14M10 3c-2.5 2.5-2.5 11.5 0 14M10 3c2.5 2.5 2.5 11.5 0 14"></path><path d="M15.5 15.5L21 21"></path></svg></span>
+  <button type="button" class="ib" id="back" data-tip="wd.back">&#8592;</button>
+  <button type="button" class="ib" id="fwd" data-tip="wd.fwd">&#8594;</button>
+  <button type="button" class="ib" id="reload" data-tip="wd.reload">&#8635;</button>
+  <form class="addr" id="addrForm" autocomplete="off">
+    <span class="lock" id="lock" aria-hidden="true"></span>
+    <input type="text" id="addr" spellcheck="false" data-i18n-ph="wd.addrHint">
+    <span class="tag" id="scopeTag" hidden></span>
+  </form>
+  <button type="button" class="ib" id="clearSess" data-tip="wd.clearSession"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H9l-5-5 10-10 7 7-6 6"></path><path d="M9 9l7 7"></path></svg></button>
+  <button type="button" class="ib" id="detach" data-tip="wd.detach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="13" rx="2"></rect><path d="M10 4h10v10M13 11l7-7"></path></svg></button>
+  <span class="sep"></span>
+  <button type="button" class="pill" id="icBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-3l-2.7-4.6a1.5 1.5 0 0 1 2.6-1.5L8 15"></path></svg><span class="lbl" data-i18n="wd.intercept"></span></button>
+  <button type="button" class="pill" id="scopeBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1"></circle></svg><span class="lbl" data-i18n="wd.scope"></span></button>
+</header>
+<div class="wbody" id="wbody">
+  <div class="wweb" id="web"><div class="wweb-msg" id="webMsg"></div></div>
+  <div class="wsplit" id="split" role="separator" aria-orientation="vertical"></div>
+  <section class="wdash" id="dash">
+    <nav class="wtabs" id="wtabs" role="tablist"></nav>
+    <div class="wpane" id="pane"></div>
+  </section>
+</div>
+<footer class="wstat">
+  <span class="rec" id="recState"></span>
+  <span id="recCount"></span>
+  <span class="lbl" id="recNote"></span>
+  <span class="heldNote" id="heldNote" hidden></span>
+  <span class="msg" id="statusMsg" role="status"></span>
+</footer>
+<script src="themes.js"></script>
+<script src="ui.js"></script>
+<script src="webdex.js"></script>
+</body>
+</html>

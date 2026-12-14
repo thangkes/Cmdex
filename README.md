@@ -26,6 +26,7 @@
 - **See your folders as a galaxy.** Work ▸ Map draws the terminal's folder as stars you can hover, fly into and act on; the trash is a black hole. See [Folder map](#folder-map).
 - **Keep notes like chat messages.** The bubble in the corner (Ctrl+Shift+N) opens the notes in a window of their own, beside Cmdex; it holds formatted text, tasks, code with colours and images, encrypted in your library; find with match count, pin a note to a file on the map. See [Notes](#notes).
 - **Share a terminal without its secrets.** **Masked log** (above the terminal) opens a second window that shows the terminal's output with passwords, keys, IP and MAC addresses, serial numbers, user and host names masked (`IP-1`, `SN-2`, `••••••`), ready for screen sharing while Cmdex's own window stays protected. Select text there and choose **Mask this too** to add a rule. The output is kept in memory only and erased when you close the tab. See [Masked log](#masked-log).
+- **Test a website** (Windows). **Webdex** in the menu opens a browser whose every request and response is recorded, can be held and changed before it goes out (Intercept) and sent again (Repeater), in place of a separate intercepting proxy. A request goes to the terminal as a `curl` or PowerShell command, or to the masked log. It keeps nothing on disk and never touches your library. See [Webdex](#webdex).
 - **English and Vietnamese interface**, five color themes, self-update from GitHub releases (checksum-verified). **Settings** (the gear) can open Cmdex when you sign in to Windows or Linux; it is off until you turn it on.
 
 ### Install
@@ -211,6 +212,19 @@ Click **Masked log** above a terminal. The panel shows what was masked in this t
 
 A rule gives a name (`LABEL-1`) or hides the value (`••••••`). Every log is masked again when a rule changes. **Open the shared window** to get a window that receives only masked text: share that one. Select text in it and choose **Mask this too**. The real values behind `IP-1`, `HOST-2`… are listed only in the main window, after you ask. Masking by patterns is never complete: check the shared window before you share it.
 
+### Webdex
+
+**Webdex** (in the menu, Windows for now) is a window for testing websites you are allowed to test: a browser on the left, what it sends and receives on the right. Drag the bar between them, or put the browser in a window of its own (⧉) on another screen; Ctrl + / Ctrl − / Ctrl 0 change the text size of the right side.
+
+- **History**: every request and response, filtered by host, path or status, with images, CSS and fonts hidden if you like; headers coloured, cookies and credentials marked, JSON indented.
+- **Scope**: the hosts recorded (`example.com`, `*.example.com`); the address bar says whether the page open is in scope. Empty: everything is recorded. Edge's own background traffic is never recorded.
+- **Intercept**: holds each request in scope before it goes out; edit it, then forward or drop it.
+- **Repeater**: change a request and send it again, in as many tabs as you like.
+- **To terminal**: the request as one command, PowerShell (`Invoke-WebRequest`) or `curl`, pasted into Cmdex's terminal for you to read and run. Its cookies and credentials are hidden in the log and never kept with collected commands; once run, the shell's own history may keep them.
+- **Log to Cmdex**: the request and response added to a "Webdex" tab of the masked log.
+
+The browser has a temporary profile (cookies, cache, history) deleted when Webdex closes; 🧹 deletes the cookies and storage at once. Its traffic goes through a proxy inside Webdex that listens on this computer only, with a certificate authority made in memory for this session: only Webdex's browser trusts it, nothing is added to Windows. Webdex keeps its history in memory only, never opens your library and can ask Cmdex for two things only: paste a command, add to the masked log. Sites whose certificate is not valid (devices with a self-signed certificate) are refused for now; trusting a device's own certificate comes in a later version.
+
 ### Packs
 
 A pack is a JSON file of commands, explanations, synonyms and rules; texts may be plain strings or `{"en": "…", "vi": "…"}`. See [`packs/`](packs) for the starter packs. Library ▸ Import / Export moves your library between computers.
@@ -238,6 +252,7 @@ License: [MIT](LICENSE).
   Sửa một lệnh mẫu thì nó thành bản của riêng bạn, các bản cập nhật không đè lên; xoá thì nó không tự quay lại (nút **Khôi phục lệnh mẫu** đưa lại). Nhập/xuất gói lệnh dạng JSON.
 - **Thư mục thành thiên hà.** Làm việc ▸ Bản đồ vẽ thư mục của terminal thành các vì sao để rê chuột, bay vào và thao tác; thùng rác là một hố đen. Xem [Bản đồ thư mục](#bản-đồ-thư-mục).
 - **Ghi chú như nhắn tin.** Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong một cửa sổ riêng cạnh Cmdex; lưu chữ có định dạng, việc cần làm, code tô màu và ảnh, được mã hoá trong thư viện; tìm có đếm số kết quả, gắn ghi chú với file trên bản đồ. Xem [Ghi chú](#ghi-chú).
+- **Kiểm thử trang web** (Windows). **Webdex** trên menu mở một trình duyệt mà mọi request và response đều được ghi lại, có thể giữ lại và sửa trước khi gửi đi (Intercept) và gửi lại (Repeater), thay cho một proxy chặn bắt riêng. Một request có thể đưa sang terminal thành lệnh `curl` hoặc PowerShell, hoặc sang log đã che. Webdex không lưu gì xuống ổ đĩa và không đụng tới thư viện của bạn. Xem [Webdex](#webdex-1).
 - **Chia sẻ terminal mà không lộ bí mật.** **Log đã che** (phía trên terminal) mở một cửa sổ thứ hai hiện đầu ra của terminal với mật khẩu, khoá, địa chỉ IP và MAC, số serial, tên người dùng và tên máy đã được che (`IP-1`, `SN-2`, `••••••`), sẵn để chia sẻ màn hình trong khi cửa sổ chính của Cmdex vẫn được bảo vệ. Bôi đen chữ ở đó rồi chọn **Che thêm đoạn này** để thêm luật. Đầu ra chỉ nằm trong bộ nhớ và bị xoá khi đóng tab. Xem [Log đã che](#log-đã-che).
 - **Giao diện tiếng Việt và tiếng Anh**, 5 theme màu, tự cập nhật từ GitHub (có kiểm tra mã băm). **Cài đặt** (bánh răng) cho phép mở Cmdex khi đăng nhập Windows hoặc Linux; mặc định tắt cho đến khi bạn bật.
 
@@ -402,6 +417,19 @@ Mật khẩu luôn được hỏi, không bao giờ ghi trên dòng lệnh. Cấ
 Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong **một cửa sổ riêng**, đặt cạnh Cmdex hay sang màn hình khác tuỳ ý; bấm bong bóng lần nữa sẽ đưa cửa sổ đó lên trước. Cửa sổ này thuộc về Cmdex đã mở nó (không có icon hay shortcut riêng, đóng Cmdex là đóng theo): ghi chú vẫn nằm trong cùng thư viện và cùng bản sao lưu. Ghi chú được lưu như tin nhắn: chữ ngôn ngữ nào cũng được, có **đậm**, *nghiêng*, __gạch chân__, ~~gạch ngang~~, ==tô sáng==, chữ màu, tiêu đề, danh sách, việc cần làm tick được, trích dẫn và khối code, cùng ảnh dán hoặc kéo thả vào. Lệnh và script trong ghi chú được tô màu (PowerShell, bash, cmd, Python, JavaScript, Go, SQL, JSON, YAML…) và chỉ sao chép được, không bao giờ chạy từ đó. Ô **Tìm** tô sáng mọi chỗ khớp, hiện số kết quả và dùng mũi tên để rà lần lượt (không phân biệt dấu và hoa thường). Ghi chú có thể gắn với file hay thư mục đang chọn trên bản đồ. Ghi chú và ảnh được mã hoá trong database của bạn và có trong bản sao lưu.
 
 **Sao chép và dán trong terminal**: chuột phải trong terminal để sao chép đoạn đang chọn hoặc toàn bộ nội dung, dán, chọn tất cả hoặc xoá màn hình. Ctrl+C sao chép khi đang bôi đen và ngắt lệnh khi không; dán nhiều dòng sẽ được hỏi lại trước.
+
+### Webdex
+
+**Webdex** (trên menu, hiện chỉ có trên Windows) là cửa sổ để kiểm thử những trang web bạn được phép kiểm thử: trình duyệt bên trái, những gì nó gửi và nhận bên phải. Kéo thanh ở giữa để đổi tỉ lệ, hoặc tách trình duyệt ra cửa sổ riêng (⧉) sang màn hình khác; Ctrl + / Ctrl − / Ctrl 0 đổi cỡ chữ của phần bên phải.
+
+- **Lịch sử**: mọi request và response, lọc theo host, đường dẫn hoặc mã, có thể ẩn ảnh, CSS và font; header được tô màu, cookie và thông tin đăng nhập được đánh dấu, JSON được thụt lề.
+- **Phạm vi**: các host được ghi (`example.com`, `*.example.com`); thanh địa chỉ cho biết trang đang mở có nằm trong phạm vi không. Để trống: ghi tất cả. Lưu lượng nền của Edge không bao giờ được ghi.
+- **Intercept**: giữ từng request trong phạm vi trước khi gửi đi; sửa rồi gửi tiếp hoặc huỷ.
+- **Repeater**: sửa một request và gửi lại, bao nhiêu tab tuỳ ý.
+- **Sang terminal**: request thành một lệnh, PowerShell (`Invoke-WebRequest`) hoặc `curl`, dán vào terminal của Cmdex để bạn đọc rồi tự chạy. Cookie và thông tin đăng nhập trong đó được che trong log và không bao giờ được lưu cùng các lệnh thu thập; khi đã chạy, lịch sử của chính shell có thể giữ chúng.
+- **Log sang Cmdex**: request và response được thêm vào tab "Webdex" của log đã che.
+
+Trình duyệt dùng một hồ sơ tạm (cookie, cache, lịch sử), bị xoá khi đóng Webdex; nút 🧹 xoá cookie và bộ nhớ trang ngay lập tức. Lưu lượng của nó đi qua một proxy bên trong Webdex, chỉ nghe trên máy này, với một CA tạo trong bộ nhớ cho riêng phiên đó: chỉ trình duyệt của Webdex tin nó, không có gì được thêm vào Windows. Webdex giữ lịch sử trong bộ nhớ, không bao giờ mở thư viện của bạn và chỉ được nhờ Cmdex hai việc: dán một lệnh, thêm vào log đã che. Trang có chứng chỉ không hợp lệ (thiết bị dùng chứng chỉ tự ký) hiện bị từ chối; tin chứng chỉ riêng của thiết bị sẽ có ở bản sau.
 
 ### Log đã che
 

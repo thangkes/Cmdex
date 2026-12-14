@@ -80,6 +80,47 @@ func notesPixel(x, y float64) color.RGBA {
 	return accent
 }
 
+// webdexPixel draws Webdex's icon: a teal globe (meridian and parallels)
+// with an accent magnifier over its lower right.
+func webdexPixel(x, y float64) color.RGBA {
+	s := float64(size)
+	teal := color.RGBA{0x2F, 0xB7, 0xA8, 0xFF}
+	// the magnifier: ring and handle, over the globe
+	mx, my, mr := 0.66*s, 0.66*s, 0.17*s
+	dm := math.Hypot(x-mx, y-my)
+	if nearSegment(x, y, mx+0.12*s, my+0.12*s, 0.92*s, 0.92*s, 0.11*s) {
+		return accent
+	}
+	if dm <= mr+0.05*s && dm >= mr-0.05*s {
+		return accent
+	}
+	if dm < mr-0.05*s {
+		return bg
+	}
+	if dm < mr+0.09*s {
+		return color.RGBA{} // a gap around the magnifier
+	}
+	cx, cy, r := 0.44*s, 0.44*s, 0.38*s
+	d := math.Hypot(x-cx, y-cy)
+	if d > r {
+		return color.RGBA{}
+	}
+	w := 0.045 * s
+	ex := (x - cx) / (0.42 * r)
+	ey := (y - cy) / r
+	switch {
+	case math.Abs(math.Hypot(ex, ey)-1) < 0.5*w/(0.42*r): // the meridian
+		return bg
+	case math.Abs(y-cy) < w/2: // the equator
+		return bg
+	case math.Abs(math.Abs(y-cy)-0.5*r) < w/2: // two parallels
+		return bg
+	case math.Abs(x-cx) < w/2: // the central meridian
+		return bg
+	}
+	return teal
+}
+
 func pixel(x, y float64) color.RGBA {
 	s := float64(size)
 	// window body with an accent border
@@ -162,9 +203,11 @@ func main() {
 	args := os.Args[1:]
 	if len(args) > 0 && args[0] == "-notes" {
 		drawPixel, args = notesPixel, args[1:]
+	} else if len(args) > 0 && args[0] == "-webdex" {
+		drawPixel, args = webdexPixel, args[1:]
 	}
 	if len(args) < 1 {
-		log.Fatal("usage: genicon [-notes] out.png [out.ico]")
+		log.Fatal("usage: genicon [-notes|-webdex] out.png [out.ico]")
 	}
 	for _, out := range args {
 		var data []byte

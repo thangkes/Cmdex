@@ -53,6 +53,9 @@ type App struct {
 	notesWin *childProc // the notes window (app_notes.go)
 	notePin  string     // what the map shows chosen, for pinning a note
 
+	webdexMu  sync.Mutex
+	webdexWin *childProc // the Webdex window (app_webdex.go)
+
 	locked    string // lockOpen, or what the database waits for (dbkey.go)
 	readyOnce sync.Once
 }
@@ -111,6 +114,7 @@ func (a *App) ready() {
 func (a *App) shutdown(context.Context) {
 	a.closeLogs()
 	a.closeNotes()
+	a.closeWebdex()
 	a.mu.Lock()
 	for _, s := range a.sessions {
 		s.conn.Close()

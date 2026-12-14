@@ -58,7 +58,7 @@ func (a *App) newLog(id, kind string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.counts[kind]++
-	label := map[string]string{"local": "Terminal", "ssh": "SSH", "telnet": "Telnet", "serial": "Serial"}[kind]
+	label := map[string]string{"local": "Terminal", "ssh": "SSH", "telnet": "Telnet", "serial": "Serial", "webdex": "Webdex"}[kind]
 	if label == "" {
 		label = "Session"
 	}

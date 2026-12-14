@@ -105,7 +105,7 @@ async function start() {
   await loadLang(App.info.lang || "en");
   document.getElementById("ver").textContent = App.info.version === "dev" ? "dev" : "v" + App.info.version;
   document.getElementById("env").textContent = `${App.info.hostname} · ${App.info.os === "windows" ? "Windows" : "Linux"}`;
-  document.querySelectorAll(".nav button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+  document.querySelectorAll(".nav button[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
   document.querySelectorAll("#langSeg button").forEach(b => b.addEventListener("click", async () => { await api.SetSetting("lang", b.dataset.lang).catch(e => setStatus(errText(e), true)); App.info = await api.Init().catch(() => App.info); setLang(b.dataset.lang); }));
   if (App.info.locked) { // the database waits for its key: nothing else starts before
     await unlockFlow(App.info.locked);
@@ -131,3 +131,24 @@ async function start() {
 window.addEventListener("DOMContentLoaded", () => {
   start().catch(e => { document.body.textContent = "Cmdex failed to start: " + errText(e); });
 });
+
+// Webdex, the web testing window (cmdex --webdex), opens from the menu. It
+// may paste a request into the terminal as a command (never pressing Enter)
+// and add lines to the masked log; nothing else of Cmdex is open to it.
+function initWebdex() {
+  const b = document.getElementById("webdexBtn");
+  if (App.info.os !== "windows") return; // its browser is Windows-only for now
+  b.hidden = false;
+  b.title = t("webdex.open");
+  b.addEventListener("click", async () => {
+    try { await api.OpenWebdex(); } catch (e) { setStatus(t("webdex.fail") + ": " + errText(e), true); }
+  });
+  window.runtime.EventsOn("webdex:state", (on, failed) => {
+    b.classList.toggle("on", !!on);
+    if (failed) setStatus(t("webdex.fail"), true);
+  });
+  window.runtime.EventsOn("webdex:paste", (line, secrets) => {
+    showView("work");
+    runLine(line, 0, Array.isArray(secrets) ? secrets : []);
+  });
+}
