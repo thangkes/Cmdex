@@ -1,6 +1,6 @@
 # Cmdex
 
-**A command library that you build as you work — with a builder, an explainer and built-in terminals (local shell, SSH, Telnet, serial/COM). Windows and Linux.**
+**A command library that you build as you work — with a builder, an explainer, built-in terminals (local shell, SSH, Telnet, serial/COM) and Webdex, a window for testing websites. Windows and Linux.**
 
 [English](#english) · [Tiếng Việt](#tiếng-việt)
 
@@ -26,7 +26,7 @@
 - **See your folders as a galaxy.** Work ▸ Map draws the terminal's folder as stars you can hover, fly into and act on; the trash is a black hole. See [Folder map](#folder-map).
 - **Keep notes like chat messages.** The bubble in the corner (Ctrl+Shift+N) opens the notes in a window of their own, beside Cmdex; it holds formatted text, tasks, code with colours and images, encrypted in your library; find with match count, pin a note to a file on the map. See [Notes](#notes).
 - **Share a terminal without its secrets.** **Masked log** (above the terminal) opens a second window that shows the terminal's output with passwords, keys, IP and MAC addresses, serial numbers, user and host names masked (`IP-1`, `SN-2`, `••••••`), ready for screen sharing while Cmdex's own window stays protected. Select text there and choose **Mask this too** to add a rule. The output is kept in memory only and erased when you close the tab. See [Masked log](#masked-log).
-- **Test a website** (Windows). **Webdex** in the menu opens a browser whose every request and response is recorded, can be held and changed before it goes out (Intercept) and sent again (Repeater), in place of a separate intercepting proxy. A request goes to the terminal as a `curl` or PowerShell command, or to the masked log. It keeps nothing on disk and never touches your library. See [Webdex](#webdex).
+- **Test a website** (Windows). **Webdex** in the menu opens a browser whose every request and response is recorded, can be held and changed before it goes out (Intercept) and sent again (Repeater), in place of a separate intercepting proxy. It decodes, compares and maps what it recorded, flags weak spots passively, changes traffic by declared rules, records WebSocket messages, trusts your own devices' self-signed certificates one by one, and saves the session to a project file (encrypted with a password if you like). A request goes to the terminal as a `curl` or PowerShell command, or to the masked log; payloads come from your library. It never opens your database. See [Webdex](#webdex).
 - **English and Vietnamese interface**, five color themes, self-update from GitHub releases (checksum-verified). **Settings** (the gear) can open Cmdex when you sign in to Windows or Linux; it is off until you turn it on. It also checks for a new version on demand (**Settings ▸ Updates**) and can turn the automatic check off.
 
 ### Install
@@ -83,7 +83,7 @@ rm -rf ~/.config/cmdex   # your library and settings: only if you want them gone
 - Help lookup never runs an unknown program: it reads `man` pages, PowerShell `Get-Help`, and `/?` only for Windows' own tools in System32.
 - Updates are downloaded from this repository's releases and installed only when their SHA-256 matches the published `SHA256SUMS.txt`.
 - JSON backups can be encrypted with a password of your choice, or kept plain; see [Moving to another computer](#moving-to-another-computer). Details in [SECURITY.md](SECURITY.md).
-- Webdex never opens the database: its browser has a temporary profile deleted on close, its history stays in memory, and its HTTPS certificate authority is made in memory for each session and trusted by its own browser only, never added to Windows. See [Webdex](#webdex).
+- Webdex never opens the database: its browser has a temporary profile deleted on close, its history stays in memory (or in a project file you save, encrypted if you give a password), it sees only the library commands you mark as payloads, and its HTTPS certificate authority is made in memory for each session and trusted by its own browser only, never added to Windows. See [Webdex](#webdex).
 
 ### Build from source
 
@@ -264,7 +264,7 @@ License: [MIT](LICENSE).
   Sửa một lệnh mẫu thì nó thành bản của riêng bạn, các bản cập nhật không đè lên; xoá thì nó không tự quay lại (nút **Khôi phục lệnh mẫu** đưa lại). Nhập/xuất gói lệnh dạng JSON.
 - **Thư mục thành thiên hà.** Làm việc ▸ Bản đồ vẽ thư mục của terminal thành các vì sao để rê chuột, bay vào và thao tác; thùng rác là một hố đen. Xem [Bản đồ thư mục](#bản-đồ-thư-mục).
 - **Ghi chú như nhắn tin.** Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong một cửa sổ riêng cạnh Cmdex; lưu chữ có định dạng, việc cần làm, code tô màu và ảnh, được mã hoá trong thư viện; tìm có đếm số kết quả, gắn ghi chú với file trên bản đồ. Xem [Ghi chú](#ghi-chú).
-- **Kiểm thử trang web** (Windows). **Webdex** trên menu mở một trình duyệt mà mọi request và response đều được ghi lại, có thể giữ lại và sửa trước khi gửi đi (Intercept) và gửi lại (Repeater), thay cho một proxy chặn bắt riêng. Một request có thể đưa sang terminal thành lệnh `curl` hoặc PowerShell, hoặc sang log đã che. Webdex không lưu gì xuống ổ đĩa và không đụng tới thư viện của bạn. Xem [Webdex](#webdex-1).
+- **Kiểm thử trang web** (Windows). **Webdex** trên menu mở một trình duyệt mà mọi request và response đều được ghi lại, có thể giữ lại và sửa trước khi gửi đi (Intercept) và gửi lại (Repeater), thay cho một proxy chặn bắt riêng. Nó giải mã, so sánh và vẽ site map từ những gì đã ghi, phát hiện điểm yếu một cách thụ động, sửa lưu lượng theo luật khai báo, ghi tin nhắn WebSocket, tin chứng chỉ tự ký của từng thiết bị của bạn, và lưu phiên làm việc thành file dự án (có thể mã hoá bằng mật khẩu). Một request có thể đưa sang terminal thành lệnh `curl` hoặc PowerShell, hoặc sang log đã che; payload lấy từ thư viện của bạn. Webdex không bao giờ mở database. Xem [Webdex](#webdex-1).
 - **Chia sẻ terminal mà không lộ bí mật.** **Log đã che** (phía trên terminal) mở một cửa sổ thứ hai hiện đầu ra của terminal với mật khẩu, khoá, địa chỉ IP và MAC, số serial, tên người dùng và tên máy đã được che (`IP-1`, `SN-2`, `••••••`), sẵn để chia sẻ màn hình trong khi cửa sổ chính của Cmdex vẫn được bảo vệ. Bôi đen chữ ở đó rồi chọn **Che thêm đoạn này** để thêm luật. Đầu ra chỉ nằm trong bộ nhớ và bị xoá khi đóng tab. Xem [Log đã che](#log-đã-che).
 - **Giao diện tiếng Việt và tiếng Anh**, 5 theme màu, tự cập nhật từ GitHub (có kiểm tra mã băm). **Cài đặt** (bánh răng) cho phép mở Cmdex khi đăng nhập Windows hoặc Linux; mặc định tắt cho đến khi bạn bật. Ở đó còn kiểm tra bản mới khi bạn bấm (**Cài đặt ▸ Cập nhật**) và tắt được việc tự kiểm tra.
 
@@ -383,7 +383,7 @@ sh dist/install.sh
 - Tra trợ giúp không bao giờ chạy chương trình lạ: chỉ đọc `man`, `Get-Help` của PowerShell, và `/?` với công cụ hệ thống của Windows trong System32.
 - Bản cập nhật tải từ Releases của repo này và chỉ được cài khi mã SHA-256 khớp với `SHA256SUMS.txt` đã công bố.
 - Bản sao lưu JSON có thể mã hoá bằng mật khẩu bạn đặt, hoặc để dạng thường; xem [Chuyển sang máy khác](#chuyển-sang-máy-khác). Chi tiết trong [SECURITY.md](SECURITY.md).
-- Webdex không bao giờ mở database: trình duyệt của nó dùng hồ sơ tạm bị xoá khi đóng, lịch sử chỉ nằm trong bộ nhớ, CA để đọc HTTPS được tạo trong bộ nhớ cho từng phiên và chỉ trình duyệt của Webdex tin, không bao giờ được thêm vào Windows. Xem [Webdex](#webdex-1).
+- Webdex không bao giờ mở database: trình duyệt của nó dùng hồ sơ tạm bị xoá khi đóng, lịch sử chỉ nằm trong bộ nhớ (hoặc trong file dự án bạn lưu, có mã hoá nếu đặt mật khẩu), nó chỉ thấy các lệnh trong thư viện được đánh dấu là payload, CA để đọc HTTPS được tạo trong bộ nhớ cho từng phiên và chỉ trình duyệt của Webdex tin, không bao giờ được thêm vào Windows. Xem [Webdex](#webdex-1).
 
 ### Chuyển sang máy khác
 
