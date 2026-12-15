@@ -23,7 +23,7 @@ jobs:
       - name: Libraries (GTK, WebKit)
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - name: Test
-        run: go test ./...
+        run: go test -tags desktop,production,webkit2_41 ./...
       - name: Build
         env:
           TAG: ${{ github.event.release.tag_name }}
