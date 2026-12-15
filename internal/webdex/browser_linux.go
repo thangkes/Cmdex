@@ -37,10 +37,11 @@ static void make_view(const char *proxy, GtkWidget **outWin, WebKitWebView **out
 	WebKitWebsiteDataManager *dm = webkit_website_data_manager_new_ephemeral();
 	WebKitNetworkProxySettings *ps = webkit_network_proxy_settings_new(proxy, NULL);
 	webkit_website_data_manager_set_network_proxy_settings(dm, WEBKIT_NETWORK_PROXY_MODE_CUSTOM, ps);
-	WebKitWebContext *ctx = webkit_web_context_new_with_website_data_manager(dm);
 	// The proxy validates upstream certificates and signs each site with its
-	// own in-memory CA; the browser's only real peer is that local proxy.
-	webkit_web_context_set_tls_errors_policy(ctx, WEBKIT_TLS_ERRORS_POLICY_IGNORE);
+	// own in-memory CA; the browser's only real peer is that local proxy. Set
+	// the policy on the data manager (the context setter is gone in 4.1).
+	webkit_website_data_manager_set_tls_errors_policy(dm, WEBKIT_TLS_ERRORS_POLICY_IGNORE);
+	WebKitWebContext *ctx = webkit_web_context_new_with_website_data_manager(dm);
 
 	WebKitWebView *view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(ctx));
 	WebKitSettings *st = webkit_web_view_get_settings(view);
