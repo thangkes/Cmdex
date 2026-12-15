@@ -146,7 +146,8 @@ func runWindow(w window) {
 	winOpts := &windows.Options{WebviewIsTransparent: false, WindowIsTranslucent: false}
 	if w.webdex {
 		filters := map[string][]wr.FileFilter{"har": {{DisplayName: "HAR (*.har)", Pattern: "*.har"}},
-			"project": {{DisplayName: "Webdex project (*.webdex)", Pattern: "*.webdex"}}}
+			"project": {{DisplayName: "Webdex project (*.webdex)", Pattern: "*.webdex"}},
+			"report":  {{DisplayName: "Markdown (*.md)", Pattern: "*.md"}}}
 		svc := webdex.NewService(func(name string, data ...any) { <-ready; wr.EventsEmit(ctx, name, data...) },
 			webdex.Dialogs{
 				Save: func(name, kind string) (string, error) {

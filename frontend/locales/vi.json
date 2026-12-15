@@ -784,5 +784,19 @@
   "wd.iss.sql-error": "Lỗi SQL",
   "wd.iss.sql-error.d": "Một dấu nháy đơn trong tham số làm lộ lỗi cơ sở dữ liệu, dấu hiệu giá trị đi vào câu truy vấn mà chưa được escape.",
   "wd.iss.open-redirect": "Chuyển hướng mở",
-  "wd.iss.open-redirect.d": "Một tham số đưa phản hồi chuyển hướng sang host khác; kiểu chuyển hướng này có thể bị lợi dụng trong link lừa đảo."
+  "wd.iss.open-redirect.d": "Một tham số đưa phản hồi chuyển hướng sang host khác; kiểu chuyển hướng này có thể bị lợi dụng trong link lừa đảo.",
+  "wd.issReport": "Lưu báo cáo",
+  "wd.issReportSaved": "Đã lưu báo cáo vào {n}",
+  "wd.sessBtn": "Phiên…",
+  "wd.sessTitle": "Phiên đăng nhập (làm mới token)",
+  "wd.sessHelp": "Khi một lần chạy gặp 401, Webdex gửi request đăng nhập của bạn một lần, lấy token mới từ phản hồi, đặt vào header bên dưới rồi thử lại. Chỉ tới host trong Phạm vi.",
+  "wd.sessOn": "Làm mới token trong khi chạy",
+  "wd.sessLogin": "Request đăng nhập",
+  "wd.sessTarget": "Đích đăng nhập",
+  "wd.sessPattern": "Mẫu lấy token (RE2, nhóm 1 = token)",
+  "wd.sessHeader": "Header cần đặt",
+  "wd.sessPrefix": "Tiền tố giá trị",
+  "wd.sessNote": "Request đăng nhập được gửi đúng như đã viết, trong phạm vi, và được ghi như mọi request. Token chỉ nằm trong bộ nhớ.",
+  "wd.sessSaved": "Đã bật phiên đăng nhập",
+  "wd.sessOff": "Đã tắt phiên đăng nhập"
 }

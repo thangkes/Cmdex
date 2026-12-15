@@ -49,6 +49,7 @@ type Proxy struct {
 	certSeen  map[string]bool
 	rules     ruleSet
 	run       runState // the active test in progress, if any
+	sess      session  // the session (token refresh) rule
 }
 
 // Held is a request Intercept is holding, as raw text to edit.

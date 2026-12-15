@@ -21,6 +21,7 @@ const W = {
   held: [], heldCur: 0,
   tab: "history",
   reps: [], repCur: 0, repNext: 1,
+  sessOn: false,
   atk: { raw: "", target: "", payloads: "", rate: 10, results: [], running: false, sort: "n", checks: { "reflected-xss": true, "sql-error": true, "open-redirect": true }, prog: null },
   scope: [],
   issues: [],
@@ -508,9 +509,10 @@ function renderAttack(pane) {
   const run = h("button", { type: "button", class: "pill sm pri", disabled: a.running }, t("wd.atkRun"));
   run.onclick = () => startAttack();
   const stop = h("button", { type: "button", class: "pill sm", disabled: !a.running, onclick: () => wd.StopAttack() }, t("wd.atkStop"));
+  const sess = h("button", { type: "button", class: "pill sm" + (W.sessOn ? " on" : ""), onclick: () => sessionDialog() }, t("wd.sessBtn"));
   pane.appendChild(h("div", { class: "hbar" },
     h("span", { class: "rp-meta" }, t("wd.atkRate")), rate,
-    run, stop,
+    run, stop, sess,
     a.running ? h("span", { class: "rp-meta" }, t("wd.atkRunning", { n: a.results.length })) : (a.results.length ? h("span", { class: "rp-meta" }, t("wd.atkDoneN", { n: a.results.length })) : null)));
 
   pane.appendChild(activeRow(a));
@@ -552,6 +554,33 @@ async function startActive() {
 function activeProgress(sent, total) {
   W.atk.prog = [sent, total];
   if (W.tab === "attack") render();
+}
+
+// ---- session handling (token refresh) --------------------------------------
+
+async function sessionDialog() {
+  let r = {};
+  try { r = await wd.SessionRule(); } catch (e) {}
+  const on = h("input", { type: "checkbox", checked: !!r.on });
+  const field = (val, ph) => h("input", { class: "field wide mono", value: val || "", placeholder: ph, spellcheck: "false" });
+  const login = h("textarea", { class: "code", style: { minHeight: "6rem" }, spellcheck: "false", placeholder: "POST /login HTTP/1.1\nHost: host\n\n{...}" });
+  login.value = r.login || "";
+  const target = field(r.target, "https://host");
+  const pat = field(r.pattern, "\"access_token\":\"([^\"]+)\"");
+  const header = field(r.header || "Authorization", "Authorization");
+  const prefix = field(r.prefix || "Bearer ", "Bearer ");
+  const lab = (k, el) => h("label", { class: "flabel" }, t(k), el);
+  const ok = await wdDialog(t("wd.sessTitle"), [
+    h("p", { class: "soft" }, t("wd.sessHelp")),
+    h("label", { class: "chk" }, on, t("wd.sessOn")),
+    lab("wd.sessLogin", login), lab("wd.sessTarget", target),
+    lab("wd.sessPattern", pat), lab("wd.sessHeader", header), lab("wd.sessPrefix", prefix),
+    h("p", { class: "note" }, t("wd.sessNote"))],
+    [{ label: t("common.cancel"), value: false }, { label: t("wd.save"), pri: true, value: true }]);
+  if (!ok) return;
+  const rule = { on: on.checked, login: login.value, target: target.value, pattern: pat.value, header: header.value, prefix: prefix.value };
+  try { await wd.SetSessionRule(rule); W.sessOn = rule.on; setStatus(t(rule.on ? "wd.sessSaved" : "wd.sessOff")); render(); }
+  catch (e) { setStatus(errText(e), true); }
 }
 
 function markPosition(ed) {
@@ -750,7 +779,9 @@ function issuesArrived(list) {
 }
 
 function renderIssues(pane) {
-  pane.appendChild(h("div", { class: "scope-help" }, t("wd.issHelp")));
+  const top = h("div", { class: "hbar" }, h("span", { class: "scope-help thin", style: { flex: "1" } }, t("wd.issHelp")));
+  if (W.issues.length) top.appendChild(h("button", { type: "button", class: "pill sm", onclick: () => saveReport() }, t("wd.issReport")));
+  pane.appendChild(top);
   if (!W.issues.length) { pane.appendChild(h("div", { class: "empty" }, t("wd.issNone"))); return; }
   const rank = { medium: 0, low: 1, info: 2 };
   const list = [...W.issues].sort((a, b) => rank[a.level] - rank[b.level] || a.id - b.id);
@@ -765,6 +796,13 @@ function renderIssues(pane) {
       h("button", { type: "button", class: "pill sm", onclick: () => { W.filter = ""; showTab("history"); pick(f.entry); } }, t("wd.issShow"))));
   }
   pane.appendChild(box);
+}
+
+async function saveReport() {
+  try {
+    const name = await wd.ExportReport();
+    if (name) setStatus(t("wd.issReportSaved", { n: name }));
+  } catch (e) { setStatus(errText(e), true); }
 }
 
 // ---- HAR --------------------------------------------------------------------

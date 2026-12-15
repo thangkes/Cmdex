@@ -784,5 +784,19 @@
   "wd.iss.sql-error": "SQL error",
   "wd.iss.sql-error.d": "A single quote in a parameter made a database error appear, a sign the value reaches a query unescaped.",
   "wd.iss.open-redirect": "Open redirect",
-  "wd.iss.open-redirect.d": "A parameter sent the response to another host; such a redirect can be used in phishing links."
+  "wd.iss.open-redirect.d": "A parameter sent the response to another host; such a redirect can be used in phishing links.",
+  "wd.issReport": "Save report",
+  "wd.issReportSaved": "Report saved to {n}",
+  "wd.sessBtn": "Session…",
+  "wd.sessTitle": "Session handling (token refresh)",
+  "wd.sessHelp": "When a run gets a 401, Webdex sends your login request once, reads the fresh token from its response, puts it in the header below, and retries. Only to a host in Scope.",
+  "wd.sessOn": "Refresh the token during a run",
+  "wd.sessLogin": "Login request",
+  "wd.sessTarget": "Login target",
+  "wd.sessPattern": "Token pattern (RE2, group 1 = token)",
+  "wd.sessHeader": "Header to set",
+  "wd.sessPrefix": "Value prefix",
+  "wd.sessNote": "The login request is sent as written, in scope, and recorded like any request. Its token stays in memory only.",
+  "wd.sessSaved": "Session handling on",
+  "wd.sessOff": "Session handling off"
 }

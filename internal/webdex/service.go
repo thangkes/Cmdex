@@ -537,6 +537,45 @@ func (s *Service) Repeat(raw, target string) (Detail, error) {
 	return e.Detail(), nil
 }
 
+// SessionRule returns the current token-refresh rule.
+func (s *Service) SessionRule() SessionRule {
+	if p, err := s.ready(); err == nil {
+		r, _, _ := p.sess.get()
+		return r
+	}
+	return SessionRule{}
+}
+
+// SetSessionRule sets the token-refresh rule (checked first).
+func (s *Service) SetSessionRule(r SessionRule) error {
+	p, err := s.ready()
+	if err != nil {
+		return err
+	}
+	return p.sess.setRule(r)
+}
+
+// ExportReport writes the findings as a Markdown report to a file the user
+// chooses. It returns the file name ("" if cancelled).
+func (s *Service) ExportReport() (string, error) {
+	p, err := s.ready()
+	if err != nil {
+		return "", err
+	}
+	if s.dialogs.Save == nil {
+		return "", errors.New("saving is not available")
+	}
+	path, err := s.dialogs.Save("webdex-findings-"+time.Now().Format("20060102-1504")+".md", "report")
+	if err != nil || path == "" {
+		return "", err
+	}
+	data := BuildReport(s.checker.List(), p.Scope(), s.version)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return "", err
+	}
+	return filepath.Base(path), nil
+}
+
 // ---- active tests (Intruder-lite) ------------------------------------------
 
 // AttackPreview reports what a run would do, for the confirmation shown

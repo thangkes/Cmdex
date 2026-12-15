@@ -184,7 +184,7 @@ func (p *Proxy) Attack(ctx context.Context, cfg AttackConfig, onResult func(Atta
 			n++
 			raw := build(fixed, marks, pos, pay)
 			res := AttackResult{N: n, Position: pos, Payload: pay}
-			e, err := p.fire(raw, scheme, host, "attack")
+			e, _, err := p.fireSession(raw, scheme, host, "attack")
 			if err != nil {
 				res.Error = err.Error()
 				onResult(res)
