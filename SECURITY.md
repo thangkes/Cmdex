@@ -48,5 +48,7 @@ Please report vulnerabilities privately through GitHub: **Security ▸ Report a 
 - The masked log is masked by patterns, which is never complete: a secret no rule describes stays visible. Check the shared window before you share it, and add a rule ("Mask this too") for what was missed. A JSON backup without a password holds your masking rules in clear.
 - While Webdex is open, its proxy on 127.0.0.1 has no password: another program on this computer could send requests through it (and they would be recorded). It closes with Webdex.
 - Webdex reads whole bodies (up to 64 MB each) before passing them on, so very large downloads fail inside its browser; WebSocket frames are relayed but not yet recorded.
+- A HAR file is written only where you choose. Saved with credentials hidden, it still holds the bodies as they were (a password in a login form, a token in a JSON response); saved complete, it holds cookies and tokens too. Keep it like the account it came from.
+- Webdex's findings come from patterns in recorded traffic: they miss what was never browsed and can flag what is harmless. They are not a security assessment.
 - A request sent to the terminal and run may stay in the shell's own history file (PowerShell's PSReadLine, bash's history) with its cookies and tokens.
 - Risk labels come from patterns: a dangerous command written in an unusual way may not be labelled. Read a command before pressing Enter.

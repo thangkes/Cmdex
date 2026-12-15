@@ -22,10 +22,14 @@ const W = {
   tab: "history",
   reps: [], repCur: 0, repNext: 1,
   scope: [],
+  issues: [],
+  cmp: { a: 0, b: 0, side: "resp", diff: null },
+  dec: { input: "", op: "", out: null },
+  mapOpen: new Set(),
 };
 
 const SECRET_HEADERS = new Set(["cookie", "set-cookie", "authorization", "proxy-authorization", "x-api-key", "x-auth-token", "x-csrf-token", "x-xsrf-token", "api-key"]);
-const TABS = ["history", "intercept", "repeater", "scope"];
+const TABS = ["history", "intercept", "repeater", "comparer", "decoder", "sitemap", "issues", "scope"];
 const SHOW_MAX = 300000; // characters drawn in a pane; the rest is noted
 
 // ---- start ------------------------------------------------------------------
@@ -38,6 +42,7 @@ window.addEventListener("DOMContentLoaded", () => {
   window.runtime.EventsOn("wd:held", hd => heldArrived(hd));
   window.runtime.EventsOn("wd:url", (u, inScope) => showURL(u, inScope));
   window.runtime.EventsOn("wd:detach", on => setDetached(on));
+  window.runtime.EventsOn("wd:issues", list => issuesArrived(list || []));
   wireTop();
   wireSplit();
   window.go.viewer.Bridge.Ready();
@@ -56,6 +61,7 @@ async function hello(m) {
     W.browser = info.browser;
     if (!info.browser) webMsg(t("wd.noBrowser") + (info.error ? " (" + info.error + ")" : ""));
     W.scope = await wd.Scope();
+    W.issues = await wd.Issues();
   } catch (e) { setStatus(errText(e), true); }
   render();
   placeBrowser();
@@ -176,15 +182,25 @@ function showTab(name) { W.tab = name; render(); }
 function render() {
   const tabs = clear(document.getElementById("wtabs"));
   for (const name of TABS) {
-    const b = h("button", { type: "button", class: "wtab", role: "tab", "aria-selected": String(W.tab === name), onclick: () => showTab(name) },
+    const b = h("button", { type: "button", class: "wtab", role: "tab", "data-tab": name, "aria-selected": String(W.tab === name), onclick: () => showTab(name) },
       t("wd.tab." + name));
-    if (name === "intercept") b.appendChild(h("span", { class: "n" }, W.held.length ? String(W.held.length) : ""));
+    if (name === "intercept" || name === "issues") b.appendChild(h("span", { class: "n" + (name === "issues" ? " soft" : "") }));
     tabs.appendChild(b);
   }
+  tabBadges();
+  const sel = tabs.querySelector('[aria-selected="true"]');
+  if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
   const pane = clear(document.getElementById("pane"));
-  ({ history: renderHistory, intercept: renderIntercept, repeater: renderRepeater, scope: renderScope })[W.tab](pane);
+  ({ history: renderHistory, intercept: renderIntercept, repeater: renderRepeater, comparer: renderComparer, decoder: renderDecoder,
+    sitemap: renderSiteMap, issues: renderIssues, scope: renderScope })[W.tab](pane);
   statusBar();
   document.getElementById("icBtn").classList.toggle("on", W.intercept);
+}
+
+function tabBadges() {
+  const set = (name, n) => { const el = document.querySelector('.wtab[data-tab="' + name + '"] .n'); if (el) el.textContent = n ? String(n) : ""; };
+  set("intercept", W.held.length);
+  set("issues", W.issues.length);
 }
 
 function statusBar() {
@@ -206,9 +222,9 @@ function addRows(list) {
   statusBar();
 }
 
-function visible(s) {
+function visible(s, noFilter) {
   if (W.hideStatic && ["image", "style", "font"].includes(s.resource)) return false;
-  if (!W.filter) return true;
+  if (!W.filter || noFilter) return true;
   const f = W.filter.toLowerCase();
   return (s.method + " " + s.host + s.path + " " + s.status + " " + (s.note || "")).toLowerCase().includes(f);
 }
@@ -218,9 +234,11 @@ function renderHistory(pane) {
     oninput: debounce(e => { W.filter = e.target.value.trim(); fillRows(); }, 150) });
   const hide = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: W.hideStatic, onchange: e => { W.hideStatic = e.target.checked; fillRows(); } }), t("wd.hideStatic"));
   const clr = h("button", { type: "button", class: "pill sm", onclick: async () => {
-    await wd.ClearHistory(); W.rows = []; W.byId.clear(); W.cur = 0; W.detail = null; render();
+    await wd.ClearHistory(); W.rows = []; W.byId.clear(); W.cur = 0; W.detail = null; W.issues = []; render();
   } }, t("wd.clear"));
-  pane.appendChild(h("div", { class: "hbar" }, filter, hide, clr));
+  const bar = h("div", { class: "hbar rel" }, filter, hide);
+  bar.append(harMenu(bar), clr);
+  pane.appendChild(bar);
   const table = h("table", { class: "hist" },
     h("thead", {}, h("tr", {}, h("th", { class: "c-id" }, "#"), h("th", { class: "c-m" }, t("wd.col.method")), h("th", { class: "c-host" }, t("wd.col.host")),
       h("th", {}, t("wd.col.path")), h("th", { class: "c-st" }, t("wd.col.status")), h("th", { class: "c-sz" }, t("wd.col.size")), h("th", { class: "c-ms" }, "ms"))),
@@ -265,6 +283,8 @@ function size(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed
 async function pick(id) {
   W.cur = id;
   document.querySelectorAll("#hrows tr").forEach(tr => tr.classList.toggle("cur", Number(tr.dataset.id) === id));
+  const row = document.querySelector('#hrows tr[data-id="' + id + '"]');
+  if (row) row.scrollIntoView({ block: "nearest" });
   try { W.detail = await wd.Detail(id); } catch (e) { W.detail = null; setStatus(errText(e), true); }
   renderDetail();
 }
@@ -344,6 +364,9 @@ function actions(getRaw, getTarget, ids) {
   if (ids) bar.appendChild(h("button", { type: "button", class: "pill sm", onclick: async () => {
     try { await cmdex("WebdexLog", await wd.LogLines(ids)); setStatus(t("wd.logged")); } catch (err) { setStatus(errText(err), true); }
   } }, t("wd.toLog")));
+  if (ids && ids.length === 1) bar.appendChild(h("button", { type: "button", class: "pill sm", onclick: () => toComparer(ids[0]) }, t("wd.toComparer")));
+  bar.appendChild(h("button", { type: "button", class: "pill sm", title: t("wd.toDecoderD"),
+    onmousedown: e => e.preventDefault(), onclick: () => toDecoder(String(window.getSelection() || "").trim()) }, t("wd.toDecoder")));
   return bar;
 }
 
@@ -437,6 +460,182 @@ function renderRepeater(pane) {
     cur.busy = false; render();
   };
   pane.appendChild(actions(() => cur.raw, () => cur.target, cur.resp ? [cur.resp.id] : null));
+}
+
+// ---- comparer ---------------------------------------------------------------
+
+// toComparer fills A, then B (a third pick starts again at A).
+function toComparer(id) {
+  const c = W.cmp;
+  if (!c.a || (c.a && c.b)) { c.a = id; c.b = 0; c.diff = null; setStatus(t("wd.cmpSetA", { n: id })); }
+  else { c.b = id; c.diff = null; showTab("comparer"); runCompare(); }
+}
+
+async function runCompare() {
+  const c = W.cmp;
+  if (!c.a || !c.b) return;
+  try { c.diff = await wd.CompareEntries(c.a, c.b, c.side); } catch (e) { c.diff = null; setStatus(errText(e), true); }
+  if (W.tab === "comparer") render();
+}
+
+function rowLabel(id) {
+  const s = W.byId.get(id);
+  return s ? s.method + " " + s.host + s.path + (s.status ? " · " + s.status : "") : "";
+}
+
+function renderComparer(pane) {
+  const c = W.cmp;
+  const slot = (name, key) => {
+    const inp = h("input", { class: "field mono num", type: "number", min: "1", value: c[key] || "", placeholder: "#",
+      onchange: e => { c[key] = Number(e.target.value) || 0; c.diff = null; render(); } });
+    return h("div", { class: "cmp-slot" }, h("b", {}, name), inp, h("span", { class: "rp-meta ell", title: rowLabel(c[key]) }, c[key] ? rowLabel(c[key]) || t("wd.gone") : t("wd.cmpPick")));
+  };
+  const side = h("div", { class: "seg2" },
+    h("button", { type: "button", "aria-pressed": String(c.side === "req"), onclick: () => { c.side = "req"; c.diff = null; runCompare(); render(); } }, t("wd.request")),
+    h("button", { type: "button", "aria-pressed": String(c.side === "resp"), onclick: () => { c.side = "resp"; c.diff = null; runCompare(); render(); } }, t("wd.response")));
+  pane.appendChild(h("div", { class: "cmp-top" }, slot("A", "a"), slot("B", "b"),
+    h("div", { class: "hbar" }, side,
+      h("button", { type: "button", class: "pill sm", onclick: () => { [c.a, c.b] = [c.b, c.a]; c.diff = null; runCompare(); render(); } }, t("wd.swap")),
+      h("button", { type: "button", class: "pill sm pri", disabled: !(c.a && c.b), onclick: runCompare }, t("wd.compare")))));
+  if (!c.diff) { pane.appendChild(h("div", { class: "empty" }, t("wd.cmpHelp"))); return; }
+  const d = c.diff;
+  pane.appendChild(h("div", { class: "dbar" }, h("span", { class: "rp-meta" },
+    d.same ? t("wd.cmpSame") : t("wd.cmpCounts", { a: d.added, r: d.removed }) + (d.rough ? " · " + t("wd.cmpRough") : ""))));
+  const pre = h("pre", { class: "view diff" });
+  let shown = 0;
+  for (const l of d.lines) {
+    if (shown > SHOW_MAX) { pre.appendChild(h("span", { class: "note" }, t("wd.cutShown", { n: d.lines.length + " lines" }))); break; }
+    shown += l.text.length + 1;
+    pre.appendChild(h("span", { class: "d" + (l.op === "+" ? " add" : l.op === "-" ? " del" : "") }, (l.op === "=" ? "  " : l.op + " ") + l.text + "\n"));
+  }
+  pane.appendChild(pre);
+}
+
+// ---- decoder ----------------------------------------------------------------
+
+const DEC_OPS = [["Base64", "b64-enc", "b64-dec"], ["URL", "url-enc", "url-dec"], ["HTML", "html-enc", "html-dec"], ["Hex", "hex-enc", "hex-dec"]];
+
+function toDecoder(text) {
+  if (!text) { setStatus(t("wd.decSelect"), true); return; }
+  W.dec.input = text; W.dec.out = null;
+  showTab("decoder");
+}
+
+function renderDecoder(pane) {
+  const D = W.dec;
+  const ed = h("textarea", { class: "code dec-in", spellcheck: "false", placeholder: t("wd.decHint"), oninput: e => { D.input = e.target.value; } });
+  ed.value = D.input;
+  pane.appendChild(ed);
+  const run = op => async () => {
+    try { D.out = await wd.Decode(op, D.input); D.op = op; } catch (e) { D.out = null; setStatus(errText(e), true); }
+    render();
+  };
+  const ops = h("div", { class: "dec-ops" });
+  for (const [name, enc, dec] of DEC_OPS) {
+    ops.appendChild(h("span", { class: "dec-grp" }, h("b", {}, name),
+      h("button", { type: "button", class: "pill sm", onclick: run(enc) }, t("wd.encode")),
+      h("button", { type: "button", class: "pill sm", onclick: run(dec) }, t("wd.decode"))));
+  }
+  ops.appendChild(h("span", { class: "dec-grp" }, h("b", {}, "JWT"), h("button", { type: "button", class: "pill sm", onclick: run("jwt") }, t("wd.decode"))));
+  pane.appendChild(ops);
+  if (!D.out) { pane.appendChild(h("div", { class: "empty" }, t("wd.decHelp"))); return; }
+  const notes = (D.out.notes || []).map(n => h("span", { class: "mark" + (n === "alg-none" || n === "unsigned" ? " bad" : "") }, t("wd.decNote." + n)));
+  pane.appendChild(h("div", { class: "dbar" }, ...notes, h("span", { class: "grow" }),
+    h("button", { type: "button", class: "pill sm", onclick: () => { D.input = D.out.text; D.out = null; render(); } }, t("wd.decAgain")),
+    h("button", { type: "button", class: "pill sm", onclick: () => navigator.clipboard.writeText(D.out.text).then(() => setStatus(t("wd.copied"))) }, t("wd.copy"))));
+  pane.appendChild(h("pre", { class: "view" }, D.out.text));
+}
+
+// ---- site map ---------------------------------------------------------------
+
+function siteTree() {
+  const hosts = new Map();
+  for (const s of W.rows) {
+    if (!visible(s, true)) continue;
+    const key = s.scheme + "://" + s.host;
+    let node = hosts.get(key);
+    if (!node) { node = { name: key, kids: new Map(), n: 0, last: 0, filter: s.host }; hosts.set(key, node); }
+    node.n++;
+    const path = s.path.split(/[?#]/)[0];
+    let prefix = s.host;
+    for (const part of path.split("/").filter(Boolean)) {
+      prefix += "/" + part;
+      let kid = node.kids.get(part);
+      if (!kid) { kid = { name: part, kids: new Map(), n: 0, last: 0, filter: prefix }; node.kids.set(part, kid); }
+      kid.n++; kid.last = s.id;
+      node = kid;
+    }
+  }
+  return hosts;
+}
+
+function renderSiteMap(pane) {
+  const hosts = siteTree();
+  pane.appendChild(h("div", { class: "hbar" }, h("span", { class: "rp-meta" }, t("wd.mapHelp"))));
+  if (!hosts.size) { pane.appendChild(h("div", { class: "empty" }, t("wd.noRows"))); return; }
+  const draw = (node, depth) => {
+    const label = h("span", { class: "map-name", title: node.filter, onclick: e => {
+      e.preventDefault();
+      W.filter = node.filter; showTab("history");
+      if (node.last) pick(node.last);
+    } }, node.name, h("span", { class: "map-n" }, String(node.n)));
+    if (!node.kids.size) return h("div", { class: "map-leaf" }, label);
+    const open = W.mapOpen.has(node.filter) || depth === 0;
+    const det = h("details", { open, ontoggle: e => { e.target.open ? W.mapOpen.add(node.filter) : W.mapOpen.delete(node.filter); } }, h("summary", {}, label));
+    for (const kid of [...node.kids.values()].sort((a, b) => a.name.localeCompare(b.name))) det.appendChild(draw(kid, depth + 1));
+    return det;
+  };
+  const box = h("div", { class: "map-tree" });
+  for (const node of [...hosts.values()].sort((a, b) => a.name.localeCompare(b.name))) box.appendChild(draw(node, 0));
+  pane.appendChild(box);
+}
+
+// ---- passive findings -------------------------------------------------------
+
+function issuesArrived(list) {
+  W.issues.push(...list);
+  if (W.tab === "issues") render(); else tabBadges();
+}
+
+function renderIssues(pane) {
+  pane.appendChild(h("div", { class: "scope-help" }, t("wd.issHelp")));
+  if (!W.issues.length) { pane.appendChild(h("div", { class: "empty" }, t("wd.issNone"))); return; }
+  const rank = { medium: 0, low: 1, info: 2 };
+  const list = [...W.issues].sort((a, b) => rank[a.level] - rank[b.level] || a.id - b.id);
+  const box = h("div", { class: "iss-list" });
+  for (const f of list) {
+    box.appendChild(h("div", { class: "iss" },
+      h("span", { class: "lvl " + f.level }, t("wd.lvl." + f.level)),
+      h("div", { class: "iss-main" },
+        h("div", {}, h("b", {}, t("wd.iss." + f.kind)), f.detail ? h("code", {}, f.detail) : null),
+        h("div", { class: "rp-meta" }, t("wd.iss." + f.kind + ".d")),
+        h("div", { class: "rp-meta ell" }, f.host + f.path.split("?")[0] + (f.count > 1 ? " · " + t("wd.issCount", { n: f.count }) : ""))),
+      h("button", { type: "button", class: "pill sm", onclick: () => { W.filter = ""; showTab("history"); pick(f.entry); } }, t("wd.issShow"))));
+  }
+  pane.appendChild(box);
+}
+
+// ---- HAR --------------------------------------------------------------------
+
+function harMenu(bar) {
+  const btn = h("button", { type: "button", class: "pill sm" }, "HAR ▾");
+  btn.onclick = e => {
+    e.stopPropagation();
+    const old = bar.querySelector(".menu");
+    if (old) { old.remove(); return; }
+    const save = hide => async () => {
+      menu.remove();
+      const ids = W.rows.filter(s => visible(s)).map(s => s.id);
+      if (!ids.length) { setStatus(t("wd.noRows"), true); return; }
+      try { const p = await wd.ExportHAR(ids, hide); if (p) setStatus(t("wd.harSaved", { n: ids.length, p })); } catch (err) { setStatus(errText(err), true); }
+    };
+    const menu = h("div", { class: "menu top" },
+      h("button", { type: "button", onclick: save(true) }, t("wd.harHidden"), h("small", {}, t("wd.harHiddenD"))),
+      h("button", { type: "button", onclick: save(false) }, t("wd.harFull"), h("small", {}, t("wd.harFullD"))));
+    bar.appendChild(menu);
+    setTimeout(() => document.addEventListener("click", () => menu.remove(), { once: true }));
+  };
+  return btn;
 }
 
 // ---- scope ------------------------------------------------------------------

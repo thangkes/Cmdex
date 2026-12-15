@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -17,8 +18,12 @@ const WindowClass = "CmdexWebdex"
 // Everything it keeps is in memory and ends with the window.
 type Service struct {
 	emit func(name string, data ...any)
+	// save asks where to save a file (name suggested); "" if cancelled.
+	save    func(name string) (string, error)
+	version string
 
 	mu      sync.Mutex
+	checker *Checker
 	ca      *Authority
 	hist    *History
 	proxy   *Proxy
@@ -29,9 +34,11 @@ type Service struct {
 	flush   *time.Timer
 }
 
-// NewService makes Webdex's service; emit sends events to its page.
-func NewService(emit func(name string, data ...any)) *Service {
-	return &Service{emit: emit}
+// NewService makes Webdex's service: emit sends events to its page, save
+// asks where to save a file (the name suggested; "" if cancelled), version
+// is written in exported files.
+func NewService(emit func(name string, data ...any), save func(name string) (string, error), version string) *Service {
+	return &Service{emit: emit, save: save, version: version, checker: NewChecker()}
 }
 
 // StartInfo tells the page what started.
@@ -53,6 +60,11 @@ func (s *Service) Start() (StartInfo, error) {
 		s.ca, s.hist = ca, NewHistory()
 		p := NewProxy(ca, s.hist)
 		p.OnEntry = s.queueEntry
+		p.OnRecord = func(e *Entry) {
+			if found := s.checker.Check(e); len(found) > 0 {
+				s.emit("wd:issues", found)
+			}
+		}
 		p.OnHeld = func(h Held) { s.emit("wd:held", h) }
 		if _, err := p.Start(); err != nil {
 			return StartInfo{}, err
@@ -190,11 +202,82 @@ func (s *Service) Detail(id int64) (Detail, error) {
 	return e.Detail(), nil
 }
 
-// ClearHistory forgets every recorded request.
+// ClearHistory forgets every recorded request, and the findings in them.
 func (s *Service) ClearHistory() {
 	if p, err := s.ready(); err == nil {
 		p.Hist.Clear()
 	}
+	s.checker.Clear()
+}
+
+// ---- analysis: findings, comparer, decoder, HAR ----------------------------
+
+// Issues lists the passive checks' findings, most serious first.
+func (s *Service) Issues() []Issue { return s.checker.List() }
+
+// CompareEntries lines up two recorded requests (side "req") or responses
+// (side "resp").
+func (s *Service) CompareEntries(a, b int64, side string) (Diff, error) {
+	p, err := s.ready()
+	if err != nil {
+		return Diff{}, err
+	}
+	ea, eb := p.Hist.Get(a), p.Hist.Get(b)
+	if ea == nil || eb == nil {
+		return Diff{}, errors.New("that request is no longer in the history")
+	}
+	da, db := ea.Detail(), eb.Detail()
+	if side == "resp" {
+		return Compare(da.Response, db.Response)
+	}
+	return Compare(da.Request, db.Request)
+}
+
+// CompareText lines up two texts.
+func (s *Service) CompareText(a, b string) (Diff, error) { return Compare(a, b) }
+
+// Decode runs one decoder operation.
+func (s *Service) Decode(op, text string) (Decoded, error) { return Transform(op, text) }
+
+// ExportHAR saves requests (all of them when ids is empty) as a HAR file,
+// with credentials hidden when hide is set. It returns where it was saved
+// ("" if the user cancelled).
+func (s *Service) ExportHAR(ids []int64, hide bool) (string, error) {
+	p, err := s.ready()
+	if err != nil {
+		return "", err
+	}
+	if s.save == nil {
+		return "", errors.New("saving is not available")
+	}
+	var list []*Entry
+	if len(ids) == 0 {
+		for _, sm := range p.Hist.List() {
+			if e := p.Hist.Get(sm.ID); e != nil {
+				list = append(list, e)
+			}
+		}
+	}
+	for _, id := range ids {
+		if e := p.Hist.Get(id); e != nil {
+			list = append(list, e)
+		}
+	}
+	if len(list) == 0 {
+		return "", errors.New("no requests to save")
+	}
+	data, err := BuildHAR(list, s.version, hide)
+	if err != nil {
+		return "", err
+	}
+	path, err := s.save("webdex-" + time.Now().Format("20060102-1504") + ".har")
+	if err != nil || path == "" {
+		return "", err
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // Scope lists the hosts recorded (empty: all).

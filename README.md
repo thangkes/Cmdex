@@ -223,6 +223,11 @@ A rule gives a name (`LABEL-1`) or hides the value (`••••••`). Every
 - **Repeater**: change a request and send it again, in as many tabs as you like.
 - **To terminal**: the request as one command, PowerShell (`Invoke-WebRequest`) or `curl`, pasted into Cmdex's terminal for you to read and run. Its cookies and credentials are hidden in the log and never kept with collected commands; once run, the shell's own history may keep them.
 - **Log to Cmdex**: the request and response added to a "Webdex" tab of the masked log.
+- **Comparer**: two requests or two responses side by side, line by line (send them with **To Comparer**).
+- **Decoder**: Base64, URL, HTML and hex, both ways, and JWTs (header, claims, dates; the signature is not checked). Select text in a request and click **Decode selection**.
+- **Site map**: the paths seen, as a tree per host; click one to see its requests.
+- **Findings**: passive checks on what was recorded, sending nothing: cookies without Secure/HttpOnly/SameSite, missing HSTS, CSP or framing protection, permissive CORS, software versions shown, credentials in addresses, passwords over plain HTTP, JWTs with `alg: none`. Each is a sign to look at, not a confirmed vulnerability.
+- **HAR**: save the requests shown as a HAR file (for browsers' developer tools and other proxies), with cookies, credentials and secret parameters hidden, or complete.
 
 The browser has a temporary profile (cookies, cache, history) deleted when Webdex closes; 🧹 deletes the cookies and storage at once. Its traffic goes through a proxy inside Webdex that listens on this computer only, with a certificate authority made in memory for this session: only Webdex's browser trusts it, nothing is added to Windows. Webdex keeps its history in memory only, never opens your library and can ask Cmdex for two things only: paste a command, add to the masked log. Sites whose certificate is not valid (devices with a self-signed certificate) are refused for now; trusting a device's own certificate comes in a later version. What comes next: [Webdex roadmap](docs/webdex-roadmap.md).
 
@@ -430,6 +435,11 @@ Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong **một cửa sổ r
 - **Repeater**: sửa một request và gửi lại, bao nhiêu tab tuỳ ý.
 - **Sang terminal**: request thành một lệnh, PowerShell (`Invoke-WebRequest`) hoặc `curl`, dán vào terminal của Cmdex để bạn đọc rồi tự chạy. Cookie và thông tin đăng nhập trong đó được che trong log và không bao giờ được lưu cùng các lệnh thu thập; khi đã chạy, lịch sử của chính shell có thể giữ chúng.
 - **Log sang Cmdex**: request và response được thêm vào tab "Webdex" của log đã che.
+- **So sánh**: hai request hoặc hai response, so từng dòng (gửi sang bằng **Sang So sánh**).
+- **Decoder**: Base64, URL, HTML và hex, cả hai chiều, và JWT (header, claim, ngày giờ; không kiểm tra chữ ký). Bôi đen chữ trong request rồi bấm **Giải mã đoạn chọn**.
+- **Site map**: các đường dẫn đã thấy, dạng cây theo từng host; bấm vào một mục để xem các request của nó.
+- **Phát hiện**: kiểm tra thụ động trên những gì đã ghi, không gửi thêm gì: cookie thiếu Secure/HttpOnly/SameSite, thiếu HSTS, CSP hoặc chống nhúng khung, CORS quá lỏng, lộ phiên bản phần mềm, thông tin đăng nhập trong URL, mật khẩu gửi qua HTTP thường, JWT `alg: none`. Mỗi mục là dấu hiệu cần xem lại, chưa phải lỗ hổng đã xác nhận.
+- **HAR**: lưu các request đang hiện thành file HAR (dùng được trong công cụ dành cho nhà phát triển của trình duyệt và các proxy khác), có che cookie, thông tin đăng nhập và tham số bí mật, hoặc đầy đủ.
 
 Trình duyệt dùng một hồ sơ tạm (cookie, cache, lịch sử), bị xoá khi đóng Webdex; nút 🧹 xoá cookie và bộ nhớ trang ngay lập tức. Lưu lượng của nó đi qua một proxy bên trong Webdex, chỉ nghe trên máy này, với một CA tạo trong bộ nhớ cho riêng phiên đó: chỉ trình duyệt của Webdex tin nó, không có gì được thêm vào Windows. Webdex giữ lịch sử trong bộ nhớ, không bao giờ mở thư viện của bạn và chỉ được nhờ Cmdex hai việc: dán một lệnh, thêm vào log đã che. Trang có chứng chỉ không hợp lệ (thiết bị dùng chứng chỉ tự ký) hiện bị từ chối; tin chứng chỉ riêng của thiết bị sẽ có ở bản sau. Các giai đoạn tiếp theo: [lộ trình Webdex](docs/webdex-roadmap.md#tiếng-việt).
 

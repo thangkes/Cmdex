@@ -28,6 +28,8 @@ type Proxy struct {
 	// request held by Intercept. Either may be nil.
 	OnEntry func(Summary)
 	OnHeld  func(Held)
+	// OnRecord sees each recorded entry itself (the passive checks).
+	OnRecord func(*Entry)
 
 	ln   net.Listener
 	addr string
@@ -455,6 +457,9 @@ func (p *Proxy) add(e *Entry) {
 		return
 	}
 	p.Hist.add(e)
+	if p.OnRecord != nil {
+		p.OnRecord(e)
+	}
 	if p.OnEntry != nil {
 		p.OnEntry(e.Summary())
 	}
