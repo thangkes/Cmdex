@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/thangkes/cmdex/internal/store"
 	"github.com/thangkes/cmdex/internal/viewer"
 )
 
@@ -53,6 +54,18 @@ func TestWebdexWindowCalls(t *testing.T) {
 	m.mu.Unlock()
 	if l == nil || l.label != "Webdex 1" || len(l.raw) != 2 {
 		t.Fatalf("log %+v", l)
+	}
+	// payloads: only the commands marked so
+	a.store.SaveCommand(store.Command{Name: "Quote test", Template: "'\"><x>", Category: "Payloads", Platform: "both"})
+	a.store.SaveCommand(store.Command{Name: "Tagged", Template: "../../etc/passwd", Category: "Web", Tags: []string{"payload"}, Platform: "both"})
+	a.store.SaveCommand(store.Command{Name: "Secret deploy", Template: "deploy --token abc", Category: "Ops", Platform: "both"})
+	r := call(6, "WebdexPayloads")
+	var pl []Payload
+	if r.Err != "" || json.Unmarshal(r.Result, &pl) != nil {
+		t.Fatalf("payloads: %s %s", r.Err, r.Result)
+	}
+	if len(pl) != 2 || strings.Contains(string(r.Result), "deploy") {
+		t.Fatalf("payloads %s", r.Result)
 	}
 	for _, name := range []string{"Notes", "AddNote", "Commands", "SetSetting", "OpenLocal", "Run", "SessionWrite", "ExportBackupFile", "OpenNotes", "webdexMsg"} {
 		if r := call(5, name, "x"); r.Err == "" {

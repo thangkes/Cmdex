@@ -29,12 +29,21 @@ type Entry struct {
 	ReqLen   int    // full body sizes (Req and Resp keep at most MaxBody)
 	RespLen  int
 	Duration time.Duration
-	Note     string // edited, dropped, error…
-	Socket   bool   // a WebSocket (its frames are not recorded yet)
+	Note     string // edited, dropped, rule, streamed, error…
+	Socket   bool   // a WebSocket: its frames are recorded as they go
+
+	fmu        sync.Mutex
+	frames     []Frame
+	frameBytes int
+	frameCount int
 }
 
 // MaxBody is the most of one body an entry keeps; what is sent is never cut.
 const MaxBody = 2 << 20
+
+// StreamAbove: larger response bodies are passed on as they arrive, and
+// only their first MaxBody bytes are kept.
+const StreamAbove = 16 << 20
 
 // Summary is an entry's row in the history.
 type Summary struct {
@@ -58,7 +67,7 @@ type Summary struct {
 func (e *Entry) Summary() Summary {
 	return Summary{ID: e.ID, Time: e.Time.UnixMilli(), Method: e.Method, Scheme: e.Scheme, Host: e.Host, Path: e.Path,
 		Status: e.Status, Mime: e.Mime, Size: e.RespLen, Ms: e.Duration.Milliseconds(), Note: e.Note, Socket: e.Socket,
-		Edited: strings.Contains(e.Note, "edited"), Resource: resource(e.Mime, e.Path)}
+		Edited: strings.Contains(e.Note, "edited") || strings.Contains(e.Note, "rule"), Resource: resource(e.Mime, e.Path)}
 }
 
 // URL is the entry's full address.

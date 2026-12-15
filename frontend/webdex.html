@@ -18,6 +18,7 @@
     <span class="tag" id="scopeTag" hidden></span>
   </form>
   <button type="button" class="ib" id="clearSess" data-tip="wd.clearSession"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H9l-5-5 10-10 7 7-6 6"></path><path d="M9 9l7 7"></path></svg></button>
+  <button type="button" class="ib" id="projBtn" data-tip="wd.project"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></button>
   <button type="button" class="ib" id="detach" data-tip="wd.detach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="13" height="13" rx="2"></rect><path d="M10 4h10v10M13 11l7-7"></path></svg></button>
   <span class="sep"></span>
   <button type="button" class="pill" id="icBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 10.5a1.5 1.5 0 0 1 3 0V12M17 11.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-3l-2.7-4.6a1.5 1.5 0 0 1 2.6-1.5L8 15"></path></svg><span class="lbl" data-i18n="wd.intercept"></span></button>
@@ -27,6 +28,7 @@
   <div class="wweb" id="web"><div class="wweb-msg" id="webMsg"></div></div>
   <div class="wsplit" id="split" role="separator" aria-orientation="vertical"></div>
   <section class="wdash" id="dash">
+    <div class="certbar" id="certBar"></div>
     <nav class="wtabs" id="wtabs" role="tablist"></nav>
     <div class="wpane" id="pane"></div>
   </section>
@@ -38,6 +40,7 @@
   <span class="heldNote" id="heldNote" hidden></span>
   <span class="msg" id="statusMsg" role="status"></span>
 </footer>
+<div class="modal" id="modal" hidden><div class="dialog" role="dialog" aria-modal="true" id="dialog"></div></div>
 <script src="themes.js"></script>
 <script src="ui.js"></script>
 <script src="webdex.js"></script>

@@ -23,13 +23,14 @@ const W = {
   reps: [], repCur: 0, repNext: 1,
   scope: [],
   issues: [],
+  rules: [], rulesEdit: null, trusted: {}, certs: [], modal: false, project: "",
   cmp: { a: 0, b: 0, side: "resp", diff: null },
   dec: { input: "", op: "", out: null },
   mapOpen: new Set(),
 };
 
 const SECRET_HEADERS = new Set(["cookie", "set-cookie", "authorization", "proxy-authorization", "x-api-key", "x-auth-token", "x-csrf-token", "x-xsrf-token", "api-key"]);
-const TABS = ["history", "intercept", "repeater", "comparer", "decoder", "sitemap", "issues", "scope"];
+const TABS = ["history", "intercept", "repeater", "comparer", "decoder", "sitemap", "issues", "rules", "scope"];
 const SHOW_MAX = 300000; // characters drawn in a pane; the rest is noted
 
 // ---- start ------------------------------------------------------------------
@@ -43,6 +44,8 @@ window.addEventListener("DOMContentLoaded", () => {
   window.runtime.EventsOn("wd:url", (u, inScope) => showURL(u, inScope));
   window.runtime.EventsOn("wd:detach", on => setDetached(on));
   window.runtime.EventsOn("wd:issues", list => issuesArrived(list || []));
+  window.runtime.EventsOn("wd:cert", c => certArrived(c));
+  window.runtime.EventsOn("wd:frames", (id, n) => framesArrived(id, n));
   wireTop();
   wireSplit();
   window.go.viewer.Bridge.Ready();
@@ -62,6 +65,8 @@ async function hello(m) {
     if (!info.browser) webMsg(t("wd.noBrowser") + (info.error ? " (" + info.error + ")" : ""));
     W.scope = await wd.Scope();
     W.issues = await wd.Issues();
+    W.rules = await wd.Rules();
+    W.trusted = await wd.Trusted();
   } catch (e) { setStatus(errText(e), true); }
   render();
   placeBrowser();
@@ -90,7 +95,7 @@ const placeBrowser = (() => {
     if (!W.browser) return;
     const el = document.getElementById("web");
     const r = el.getBoundingClientRect(), k = window.devicePixelRatio || 1;
-    const box = W.detached ? [0, 0, 0, 0] : [Math.round(r.left * k), Math.round(r.top * k), Math.round(r.width * k), Math.round(r.height * k)];
+    const box = W.detached || W.modal ? [0, 0, 0, 0] : [Math.round(r.left * k), Math.round(r.top * k), Math.round(r.width * k), Math.round(r.height * k)];
     const key = box.join(",");
     if (key === last) return;
     last = key;
@@ -111,6 +116,7 @@ function wireTop() {
   document.getElementById("reload").onclick = () => wd.Reload();
   document.getElementById("clearSess").onclick = async () => { await wd.ClearSession(); setStatus(t("wd.sessionCleared")); };
   document.getElementById("detach").onclick = () => wd.Detach(!W.detached);
+  document.getElementById("projBtn").onclick = e => projectMenu(e);
   document.getElementById("icBtn").onclick = () => setIntercept(!W.intercept);
   document.getElementById("scopeBtn").onclick = () => showTab("scope");
   document.addEventListener("keydown", e => {
@@ -192,7 +198,8 @@ function render() {
   if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
   const pane = clear(document.getElementById("pane"));
   ({ history: renderHistory, intercept: renderIntercept, repeater: renderRepeater, comparer: renderComparer, decoder: renderDecoder,
-    sitemap: renderSiteMap, issues: renderIssues, scope: renderScope })[W.tab](pane);
+    sitemap: renderSiteMap, issues: renderIssues, rules: renderRules, scope: renderScope })[W.tab](pane);
+  renderCerts();
   statusBar();
   document.getElementById("icBtn").classList.toggle("on", W.intercept);
 }
@@ -295,11 +302,14 @@ function renderDetail() {
   clear(box);
   const d = W.detail;
   if (!d) { box.appendChild(h("div", { class: "empty" }, W.rows.length ? t("wd.pickRow") : t("wd.noRows"))); return; }
+  if (W.side === "ws" && !d.socket) W.side = "resp";
   const seg = h("div", { class: "seg2" },
     h("button", { type: "button", "aria-pressed": String(W.side === "req"), onclick: () => { W.side = "req"; renderDetail(); } }, t("wd.request")),
-    h("button", { type: "button", "aria-pressed": String(W.side === "resp"), onclick: () => { W.side = "resp"; renderDetail(); } }, t("wd.response")));
+    h("button", { type: "button", "aria-pressed": String(W.side === "resp"), onclick: () => { W.side = "resp"; renderDetail(); } }, t("wd.response")),
+    d.socket ? h("button", { type: "button", "aria-pressed": String(W.side === "ws"), onclick: () => { W.side = "ws"; renderDetail(); } }, t("wd.messages")) : null);
   const pretty = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: W.pretty, onchange: e => { W.pretty = e.target.checked; renderDetail(); } }), t("wd.pretty"));
   box.appendChild(h("div", { class: "dbar" }, seg, h("span", { class: "grow" }), d.note ? h("span", { class: "rp-meta" }, d.note) : null, pretty));
+  if (W.side === "ws") { box.appendChild(framesView(d.id)); return; }
   const req = W.side === "req";
   box.appendChild(messageView(req ? d.request : d.response, req ? d.reqBody : d.respBody, req ? d.reqBinary : d.respBinary, req ? d.reqTrimmed : d.respTrimmed));
   box.appendChild(actions(() => d.request, () => targetOf(d), [d.id]));
@@ -417,6 +427,7 @@ function renderIntercept(pane) {
     render();
   };
   pane.appendChild(h("div", { class: "acts" },
+    payloadButton(() => ed),
     h("button", { type: "button", class: "pill sm pri", onclick: () => done(false) }, t("wd.forward")),
     h("button", { type: "button", class: "pill sm", onclick: () => done(true) }, t("wd.drop")),
     h("button", { type: "button", class: "pill sm", onclick: () => setIntercept(false) }, t("wd.forwardAll")),
@@ -445,8 +456,8 @@ function renderRepeater(pane) {
   pane.appendChild(tabs);
   const target = h("input", { class: "field mono", value: cur.target, spellcheck: "false", oninput: e => { cur.target = e.target.value; } });
   const send = h("button", { type: "button", class: "pill sm pri", disabled: cur.busy }, t(cur.busy ? "wd.sending" : "wd.send"));
-  pane.appendChild(h("div", { class: "hbar" }, h("span", { class: "rp-meta" }, t("wd.target")), target, send));
   const ed = h("textarea", { class: "code", spellcheck: "false", oninput: e => { cur.raw = e.target.value; } });
+  pane.appendChild(h("div", { class: "hbar rel" }, h("span", { class: "rp-meta" }, t("wd.target")), target, payloadButton(() => ed), send));
   ed.value = cur.raw;
   const out = h("div", {});
   if (cur.resp) {
@@ -537,6 +548,7 @@ function renderDecoder(pane) {
       h("button", { type: "button", class: "pill sm", onclick: run(dec) }, t("wd.decode"))));
   }
   ops.appendChild(h("span", { class: "dec-grp" }, h("b", {}, "JWT"), h("button", { type: "button", class: "pill sm", onclick: run("jwt") }, t("wd.decode"))));
+  ops.appendChild(h("span", { class: "dec-grp rel" }, payloadButton(() => ed)));
   pane.appendChild(ops);
   if (!D.out) { pane.appendChild(h("div", { class: "empty" }, t("wd.decHelp"))); return; }
   const notes = (D.out.notes || []).map(n => h("span", { class: "mark" + (n === "alg-none" || n === "unsigned" ? " bad" : "") }, t("wd.decNote." + n)));
@@ -638,11 +650,227 @@ function harMenu(bar) {
   return btn;
 }
 
+// ---- dialogs (the browser is hidden while one is open: it is drawn on top) --
+
+async function wdDialog(title, body, buttons) {
+  W.modal = true; placeBrowser();
+  try { return await dialog(title, body, buttons); } finally { W.modal = false; placeBrowser(); }
+}
+
+// ---- projects ---------------------------------------------------------------
+
+function projectMenu(e) {
+  e.stopPropagation();
+  const top = document.querySelector(".wtop");
+  const old = top.querySelector(".menu");
+  if (old) { old.remove(); return; }
+  const r = e.currentTarget.getBoundingClientRect();
+  const menu = h("div", { class: "menu drop", style: { left: Math.max(8, r.left - 180) + "px" } },
+    h("button", { type: "button", onclick: () => { menu.remove(); saveProject(); } }, t("wd.projSave"), h("small", {}, t("wd.projSaveD"))),
+    h("button", { type: "button", onclick: () => { menu.remove(); openProject(); } }, t("wd.projOpen"), h("small", {}, t("wd.projOpenD"))));
+  top.appendChild(menu);
+  setTimeout(() => document.addEventListener("click", () => menu.remove(), { once: true }));
+}
+
+function pwField(label, auto) {
+  const inp = h("input", { class: "field wide", type: "password", autocomplete: auto, spellcheck: "false" });
+  return [h("label", { class: "flabel" }, label, inp), inp];
+}
+
+async function saveProject() {
+  const [l1, p1] = pwField(t("wd.pw"), "new-password");
+  const [l2, p2] = pwField(t("wd.pwAgain"), "new-password");
+  const ok = await wdDialog(t("wd.projSave"), [h("p", { class: "soft" }, t("wd.projSaveText")), l1, l2, h("p", { class: "note" }, t("wd.projPwNote"))],
+    [{ label: t("common.cancel"), value: false }, { label: t("wd.save"), pri: true, value: true }]);
+  if (!ok) return;
+  if (p1.value !== p2.value) { setStatus(t("wd.pwMismatch"), true); return; }
+  if (p1.value && p1.value.length < 8) { setStatus(t("wd.pwShort"), true); return; }
+  const ui = JSON.stringify({ reps: W.reps.map(r => ({ raw: r.raw, target: r.target })), cmp: { a: W.cmp.a, b: W.cmp.b, side: W.cmp.side } });
+  try {
+    const name = await wd.SaveProject(p1.value, ui);
+    if (name) { W.project = name; setStatus(t(p1.value ? "wd.projSavedSealed" : "wd.projSaved", { n: name })); }
+  } catch (e) { setStatus(errText(e), true); }
+}
+
+async function openProject() {
+  if (W.rows.length) {
+    const ok = await wdDialog(t("wd.projOpen"), h("p", { class: "soft" }, t("wd.projReplace", { n: W.rows.length })),
+      [{ label: t("common.cancel"), value: false }, { label: t("wd.projOpen"), pri: true, value: true }]);
+    if (!ok) return;
+  }
+  try {
+    let r = await wd.OpenProject();
+    while (r && r.needPassword) {
+      const [l, p] = pwField(t("wd.pw"), "current-password");
+      const ok = await wdDialog(t("wd.projLocked", { n: r.name }), [l], [{ label: t("common.cancel"), value: false }, { label: t("wd.projOpen"), pri: true, value: true }]);
+      if (!ok) return;
+      try { r = await wd.OpenProjectPassword(p.value); } catch (e) { setStatus(errText(e), true); }
+    }
+    if (!r || !r.name) return;
+    await reloadSession(r.ui);
+    W.project = r.name;
+    setStatus(t("wd.projOpened", { n: r.name, c: r.entries }));
+  } catch (e) { setStatus(errText(e), true); }
+}
+
+async function reloadSession(ui) {
+  W.rows = []; W.byId.clear(); W.cur = 0; W.detail = null; W.held = []; W.intercept = false;
+  W.cmp = { a: 0, b: 0, side: "resp", diff: null };
+  const list = await wd.History();
+  for (const s of list) { W.rows.push(s); W.byId.set(s.id, s); }
+  W.issues = await wd.Issues();
+  W.scope = await wd.Scope();
+  W.rules = await wd.Rules(); W.rulesEdit = null;
+  W.trusted = await wd.Trusted();
+  if (ui && Array.isArray(ui.reps)) {
+    W.reps = ui.reps.filter(r => r && typeof r.raw === "string").slice(0, 50).map(r => ({ n: W.repNext++, raw: r.raw, target: String(r.target || ""), resp: null, busy: false }));
+    W.repCur = W.reps.length ? W.reps[0].n : 0;
+  }
+  if (ui && ui.cmp) Object.assign(W.cmp, { a: Number(ui.cmp.a) || 0, b: Number(ui.cmp.b) || 0, side: ui.cmp.side === "req" ? "req" : "resp" });
+  render();
+}
+
+// ---- match and replace ------------------------------------------------------
+
+const RULE_WHERE = ["req-head", "req-body", "resp-head", "resp-body"];
+
+function renderRules(pane) {
+  if (!W.rulesEdit) W.rulesEdit = W.rules.map(r => Object.assign({}, r));
+  const list = W.rulesEdit;
+  pane.appendChild(h("div", { class: "scope-help" }, t("wd.rulesHelp")));
+  const box = h("div", { class: "rules" });
+  if (!list.length) box.appendChild(h("div", { class: "empty sm" }, t("wd.rulesNone")));
+  list.forEach((r, i) => {
+    const where = h("select", { class: "field", onchange: e => { r.where = e.target.value; } },
+      RULE_WHERE.map(w => h("option", { value: w, selected: r.where === w }, t("wd.where." + w))));
+    box.appendChild(h("div", { class: "rule" },
+      h("label", { class: "chk", title: t("wd.ruleOn") }, h("input", { type: "checkbox", checked: r.on, onchange: e => { r.on = e.target.checked; } })),
+      where,
+      h("input", { class: "field mono", value: r.match, placeholder: t("wd.ruleMatch"), spellcheck: "false", oninput: e => { r.match = e.target.value; } }),
+      h("input", { class: "field mono", value: r.replace, placeholder: t("wd.ruleReplace"), spellcheck: "false", oninput: e => { r.replace = e.target.value; } }),
+      h("label", { class: "chk", title: t("wd.ruleRegexD") }, h("input", { type: "checkbox", checked: r.regex, onchange: e => { r.regex = e.target.checked; } }), "RE2"),
+      h("button", { type: "button", class: "ib sm", title: t("wd.ruleDel"), onclick: () => { list.splice(i, 1); render(); } }, "×")));
+  });
+  pane.appendChild(box);
+  const changed = JSON.stringify(list) !== JSON.stringify(W.rules);
+  pane.appendChild(h("div", { class: "acts" },
+    h("button", { type: "button", class: "pill sm", onclick: () => { list.push({ on: true, where: "req-head", match: "", replace: "", regex: false, comment: "" }); render(); } }, t("wd.ruleAdd")),
+    h("button", { type: "button", class: "pill sm pri", onclick: async () => {
+      try { await wd.SetRules(list); W.rules = await wd.Rules(); W.rulesEdit = null; setStatus(t("wd.rulesSaved", { n: W.rules.filter(r => r.on).length })); render(); }
+      catch (e) { setStatus(errText(e), true); }
+    } }, t("wd.save")),
+    changed ? h("button", { type: "button", class: "pill sm", onclick: () => { W.rulesEdit = null; render(); } }, t("wd.undo")) : null));
+}
+
+// ---- device certificates ----------------------------------------------------
+
+function fpText(fp) { return (fp || "").toUpperCase().match(/.{2}/g)?.join(":") || ""; }
+
+function certArrived(c) {
+  if (!c || W.certs.some(x => x.host === c.host && x.fingerprint === c.fingerprint)) return;
+  W.certs.push(c);
+  renderCerts();
+}
+
+function renderCerts() {
+  const bar = clear(document.getElementById("certBar"));
+  for (const c of W.certs.slice(-3)) {
+    const drop = () => { W.certs = W.certs.filter(x => x !== c); renderCerts(); };
+    bar.appendChild(h("div", { class: "cert" },
+      h("div", {}, h("b", {}, t("wd.certTitle", { h: c.host })), " ", h("span", { class: "rp-meta" }, c.reason)),
+      h("div", { class: "rp-meta" }, t("wd.certFp"), " ", h("code", { class: "fp" }, fpText(c.fingerprint))),
+      h("div", { class: "rp-meta ell", title: c.subject + " / " + c.issuer }, t("wd.certWho", { s: c.subject || "—", i: c.issuer || "—", d: new Date(c.notAfter).toISOString().slice(0, 10) })),
+      h("div", { class: "acts flat" },
+        h("button", { type: "button", class: "pill sm", onclick: () => trustCert(c, drop) }, t("wd.trust")),
+        h("button", { type: "button", class: "pill sm", onclick: drop }, t("wd.dismiss")))));
+  }
+  setTimeout(placeBrowser, 0);
+}
+
+async function trustCert(c, drop) {
+  const ok = await wdDialog(t("wd.trustTitle", { h: c.host }), [
+    h("p", { class: "soft" }, t("wd.trustText")), h("div", { class: "fp" }, fpText(c.fingerprint)), h("p", { class: "note" }, t("wd.trustNote"))],
+    [{ label: t("common.cancel"), value: false }, { label: t("wd.trust"), pri: true, value: true }]);
+  if (!ok) return;
+  try {
+    await wd.TrustCert(c.host, c.fingerprint);
+    W.trusted = await wd.Trusted();
+    drop();
+    setStatus(t("wd.trusted", { h: c.host }));
+    wd.Reload();
+  } catch (e) { setStatus(errText(e), true); }
+}
+
+// ---- WebSocket messages -----------------------------------------------------
+
+function framesView(id) {
+  const box = h("div", { class: "view frames" }, h("span", { class: "note" }, "…"));
+  wd.Frames(id).then(list => {
+    clear(box);
+    const fs = list.frames || [];
+    if (!fs.length) { box.appendChild(h("span", { class: "note" }, t("wd.noMessages"))); return; }
+    if (list.count > fs.length) box.appendChild(h("div", { class: "note" }, t("wd.moreMessages", { n: list.count, k: fs.length })));
+    for (const f of fs) {
+      const tm = new Date(f.time).toTimeString().slice(0, 8);
+      box.appendChild(h("div", { class: "frame" + (f.out ? " out" : " in") },
+        h("span", { class: "fmeta" }, tm + " " + (f.out ? "→" : "←") + " " + f.op + " · " + size(f.len) + (f.cut ? " · " + t("wd.cut") : "")),
+        h("span", { class: "ftext" + (f.binary ? " bin" : "") }, f.text)));
+    }
+  }).catch(e => { clear(box); box.appendChild(h("span", { class: "note" }, errText(e))); });
+  return box;
+}
+
+const framesArrived = (() => {
+  const timers = new Map();
+  return (id, n) => {
+    const s = W.byId.get(id);
+    if (s) s.frames = n;
+    if (!W.detail || W.detail.id !== id || W.side !== "ws" || timers.has(id)) return;
+    timers.set(id, setTimeout(() => { timers.delete(id); if (W.detail && W.detail.id === id && W.side === "ws") renderDetail(); }, 500));
+  };
+})();
+
+// ---- payloads from Cmdex's library -------------------------------------------
+
+function payloadButton(getField) {
+  const btn = h("button", { type: "button", class: "pill sm", title: t("wd.payloadsD"), onmousedown: e => e.preventDefault() }, t("wd.payloads") + " ▾");
+  btn.onclick = async e => {
+    e.stopPropagation();
+    const holder = btn.parentElement;
+    const old = holder.querySelector(".menu.pay");
+    if (old) { old.remove(); return; }
+    let list = [];
+    try { list = (await cmdex("WebdexPayloads")) || []; } catch (err) { setStatus(errText(err), true); return; }
+    const items = h("div", { class: "pay-list" });
+    const fill = q => {
+      clear(items);
+      const f = q.toLowerCase();
+      const shown = list.filter(p => !f || (p.name + " " + p.text + " " + (p.tags || []).join(" ")).toLowerCase().includes(f)).slice(0, 200);
+      if (!list.length) { items.appendChild(h("div", { class: "note pad" }, t("wd.payloadsNone"))); return; }
+      if (!shown.length) { items.appendChild(h("div", { class: "note pad" }, t("wd.payloadsNoMatch"))); return; }
+      for (const p of shown) items.appendChild(h("button", { type: "button", onmousedown: ev => ev.preventDefault(), onclick: () => {
+        const ta = getField();
+        ta.focus();
+        ta.setRangeText(p.text, ta.selectionStart, ta.selectionEnd, "end");
+        ta.dispatchEvent(new Event("input"));
+        menu.remove();
+      } }, p.name, h("small", { class: "mono" }, p.text)));
+    };
+    const search = h("input", { class: "field", type: "search", placeholder: t("wd.payloadsFind"), spellcheck: "false", oninput: e2 => fill(e2.target.value.trim()) });
+    const menu = h("div", { class: "menu pay", onclick: ev => ev.stopPropagation() }, search, items);
+    fill("");
+    holder.appendChild(menu);
+    search.focus();
+    setTimeout(() => document.addEventListener("click", () => menu.remove(), { once: true }));
+  };
+  return btn;
+}
+
 // ---- scope ------------------------------------------------------------------
 
 function renderScope(pane) {
   pane.appendChild(h("div", { class: "scope-help" }, t("wd.scopeHelp1"), " ", h("code", {}, "example.com"), ", ", h("code", {}, "*.example.com"), ". ", t("wd.scopeHelp2")));
-  const ed = h("textarea", { class: "code", spellcheck: "false", placeholder: "app.lab.local\n*.example.com" });
+  const ed = h("textarea", { class: "code scope-ed", spellcheck: "false", placeholder: "app.lab.local\n*.example.com" });
   ed.value = W.scope.join("\n");
   pane.appendChild(ed);
   const save = async list => {
@@ -654,4 +882,12 @@ function renderScope(pane) {
       try { const u = new URL(document.getElementById("addr").value); ed.value = (ed.value.trim() + "\n" + u.hostname).trim(); } catch (e) { setStatus(t("wd.noSite"), true); }
     } }, t("wd.addSite")),
     h("button", { type: "button", class: "pill sm", onclick: () => save([]) }, t("wd.recordAll"))));
+  const hosts = Object.keys(W.trusted).sort();
+  pane.appendChild(h("div", { class: "scope-help" }, h("b", {}, t("wd.trustedTitle")), " ", t("wd.trustedHelp")));
+  if (!hosts.length) { pane.appendChild(h("div", { class: "empty sm" }, t("wd.trustedNone"))); return; }
+  pane.appendChild(h("div", { class: "iss-list" }, hosts.map(host => h("div", { class: "iss" },
+    h("div", { class: "iss-main" }, h("b", {}, host), h("code", { class: "fp" }, fpText(W.trusted[host]))),
+    h("button", { type: "button", class: "pill sm", onclick: async () => {
+      await wd.Untrust(host); W.trusted = await wd.Trusted(); setStatus(t("wd.untrusted", { h: host })); render();
+    } }, t("wd.untrust"))))));
 }

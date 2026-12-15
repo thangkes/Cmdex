@@ -15,9 +15,7 @@ Webdex is Cmdex's web testing window. It is built in phases; each one is tested,
 - To Cmdex: a request as a PowerShell or `curl` command pasted into the terminal; requests added to the masked log.
 - Everything in memory only.
 
-### Phase 2: analyse and keep
-
-Done in 0.2.8: Decoder, Comparer, Site map, passive checks, HAR export.
+### Phase 2: analyse and keep (0.2.8, done)
 
 - **Projects**: save the history to a file of its own, encrypted with a password if you choose; never in Cmdex's database.
 - **Payloads from the Cmdex library** (the third link to Cmdex).
@@ -28,7 +26,7 @@ Done in 0.2.8: Decoder, Comparer, Site map, passive checks, HAR export.
 - **Passive checks**, reading traffic only, sending nothing: cookies without security flags, missing CSP/HSTS/framing protection, permissive CORS, server versions shown, credentials in URLs, passwords over HTTP, JWT `alg: none`.
 - WebSocket messages recorded; HAR export.
 - **Self-signed certificates** (routers, cameras): show the fingerprint and trust that one device after you confirm.
-- Larger downloads streamed instead of read whole (today: up to 64 MB).
+- Larger downloads streamed instead of read whole.
 
 ### Phase 3: active testing
 
@@ -55,9 +53,7 @@ Webdex là cửa sổ kiểm thử web của Cmdex. Nó được làm theo từn
 - Sang Cmdex: request thành lệnh PowerShell hoặc `curl` dán vào terminal; request thêm vào log đã che.
 - Mọi thứ chỉ nằm trong bộ nhớ.
 
-### Giai đoạn 2: phân tích và lưu lại
-
-Đã xong ở 0.2.8: Decoder, So sánh, Site map, phát hiện thụ động, xuất HAR.
+### Giai đoạn 2: phân tích và lưu lại (0.2.8, đã xong)
 
 - **Dự án**: lưu lịch sử ra file riêng, mã hoá bằng mật khẩu nếu bạn chọn; không bao giờ nằm trong database Cmdex.
 - **Payload từ thư viện Cmdex** (chiều nối thứ ba với Cmdex).
@@ -68,7 +64,7 @@ Webdex là cửa sổ kiểm thử web của Cmdex. Nó được làm theo từn
 - **Phát hiện thụ động**, chỉ đọc lưu lượng, không gửi thêm gì: cookie thiếu cờ bảo mật, thiếu CSP/HSTS/chống nhúng khung, CORS quá lỏng, lộ phiên bản server, thông tin đăng nhập trong URL, mật khẩu qua HTTP, JWT `alg: none`.
 - Ghi lại tin nhắn WebSocket; xuất HAR.
 - **Chứng chỉ tự ký** (router, camera): hiện dấu vân tay và tin riêng thiết bị đó sau khi bạn xác nhận.
-- Tải file lớn theo dòng thay vì đọc hết một lần (hiện tại tối đa 64 MB).
+- Tải file lớn theo dòng thay vì đọc hết một lần.
 
 ### Giai đoạn 3: kiểm thử chủ động
 

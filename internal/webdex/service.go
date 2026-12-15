@@ -1,11 +1,13 @@
 package webdex
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,10 +19,10 @@ const WindowClass = "CmdexWebdex"
 // Service is what Webdex's page calls (bound in the Webdex window only).
 // Everything it keeps is in memory and ends with the window.
 type Service struct {
-	emit func(name string, data ...any)
-	// save asks where to save a file (name suggested); "" if cancelled.
-	save    func(name string) (string, error)
+	emit    func(name string, data ...any)
+	dialogs Dialogs
 	version string
+	opening string // the project file waiting for its password
 
 	mu      sync.Mutex
 	checker *Checker
@@ -34,11 +36,17 @@ type Service struct {
 	flush   *time.Timer
 }
 
-// NewService makes Webdex's service: emit sends events to its page, save
-// asks where to save a file (the name suggested; "" if cancelled), version
-// is written in exported files.
-func NewService(emit func(name string, data ...any), save func(name string) (string, error), version string) *Service {
-	return &Service{emit: emit, save: save, version: version, checker: NewChecker()}
+// Dialogs are the window's file dialogs. kind is "har" or "project"; each
+// returns "" when the user cancels.
+type Dialogs struct {
+	Save func(name, kind string) (string, error)
+	Open func(kind string) (string, error)
+}
+
+// NewService makes Webdex's service: emit sends events to its page,
+// dialogs choose files, version is written in saved files.
+func NewService(emit func(name string, data ...any), dialogs Dialogs, version string) *Service {
+	return &Service{emit: emit, dialogs: dialogs, version: version, checker: NewChecker()}
 }
 
 // StartInfo tells the page what started.
@@ -66,6 +74,8 @@ func (s *Service) Start() (StartInfo, error) {
 			}
 		}
 		p.OnHeld = func(h Held) { s.emit("wd:held", h) }
+		p.OnCert = func(c CertProblem) { s.emit("wd:cert", c) }
+		p.OnFrames = func(id int64, n int) { s.emit("wd:frames", id, n) }
 		if _, err := p.Start(); err != nil {
 			return StartInfo{}, err
 		}
@@ -247,7 +257,7 @@ func (s *Service) ExportHAR(ids []int64, hide bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if s.save == nil {
+	if s.dialogs.Save == nil {
 		return "", errors.New("saving is not available")
 	}
 	var list []*Entry
@@ -270,7 +280,7 @@ func (s *Service) ExportHAR(ids []int64, hide bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path, err := s.save("webdex-" + time.Now().Format("20060102-1504") + ".har")
+	path, err := s.dialogs.Save("webdex-"+time.Now().Format("20060102-1504")+".har", "har")
 	if err != nil || path == "" {
 		return "", err
 	}
@@ -346,6 +356,152 @@ func (s *Service) Release(id int64, raw string, drop bool) error {
 		return err
 	}
 	return p.Release(id, raw, drop)
+}
+
+// ---- WebSocket, certificates, rules -----------------------------------------
+
+// FrameList is a WebSocket's recorded messages.
+type FrameList struct {
+	Frames []Frame `json:"frames"`
+	Count  int     `json:"count"` // how many went by (more than kept past the limits)
+}
+
+// Frames lists the messages of a recorded WebSocket.
+func (s *Service) Frames(id int64) (FrameList, error) {
+	p, err := s.ready()
+	if err != nil {
+		return FrameList{}, err
+	}
+	e := p.Hist.Get(id)
+	if e == nil {
+		return FrameList{}, errors.New("that request is no longer in the history")
+	}
+	f, n := e.Frames()
+	return FrameList{Frames: f, Count: n}, nil
+}
+
+// Trusted lists the device certificates trusted (host:port → fingerprint).
+func (s *Service) Trusted() map[string]string {
+	if p, err := s.ready(); err == nil {
+		return p.Trusted()
+	}
+	return map[string]string{}
+}
+
+// TrustCert trusts one device certificate (the fingerprint Webdex showed).
+func (s *Service) TrustCert(host, fingerprint string) error {
+	p, err := s.ready()
+	if err != nil {
+		return err
+	}
+	return p.TrustCert(host, fingerprint)
+}
+
+// Untrust forgets a trusted device certificate.
+func (s *Service) Untrust(host string) {
+	if p, err := s.ready(); err == nil {
+		p.Untrust(host)
+	}
+}
+
+// Rules lists the match-and-replace rules.
+func (s *Service) Rules() []Rule {
+	if p, err := s.ready(); err == nil {
+		return p.Rules()
+	}
+	return []Rule{}
+}
+
+// SetRules replaces the match-and-replace rules (checked first).
+func (s *Service) SetRules(rules []Rule) error {
+	p, err := s.ready()
+	if err != nil {
+		return err
+	}
+	return p.SetRules(rules)
+}
+
+// ---- projects ---------------------------------------------------------------
+
+// SaveProject saves the session to a file the user chooses, sealed when
+// password is set; ui is the page's own state (JSON). It returns the file
+// name ("" if cancelled).
+func (s *Service) SaveProject(password, ui string) (string, error) {
+	p, err := s.ready()
+	if err != nil {
+		return "", err
+	}
+	if s.dialogs.Save == nil {
+		return "", errors.New("saving is not available")
+	}
+	path, err := s.dialogs.Save("webdex-"+time.Now().Format("20060102-1504")+".webdex", "project")
+	if err != nil || path == "" {
+		return "", err
+	}
+	if err := SaveProjectTo(p, path, password, json.RawMessage(ui), s.version); err != nil {
+		return "", err
+	}
+	return filepath.Base(path), nil
+}
+
+// Opened is the answer to opening a project.
+type Opened struct {
+	Name         string          `json:"name"`
+	NeedPassword bool            `json:"needPassword"`
+	Entries      int             `json:"entries"`
+	UI           json.RawMessage `json:"ui"`
+}
+
+// OpenProject asks for a project file and opens it; a sealed one waits for
+// OpenProjectPassword. The session is replaced only once it is read.
+func (s *Service) OpenProject() (Opened, error) {
+	if _, err := s.ready(); err != nil {
+		return Opened{}, err
+	}
+	if s.dialogs.Open == nil {
+		return Opened{}, errors.New("opening is not available")
+	}
+	path, err := s.dialogs.Open("project")
+	if err != nil || path == "" {
+		return Opened{}, err
+	}
+	s.mu.Lock()
+	s.opening = path
+	s.mu.Unlock()
+	return s.OpenProjectPassword("")
+}
+
+// OpenProjectPassword opens the project chosen with OpenProject.
+func (s *Service) OpenProjectPassword(password string) (Opened, error) {
+	p, err := s.ready()
+	if err != nil {
+		return Opened{}, err
+	}
+	s.mu.Lock()
+	path := s.opening
+	s.mu.Unlock()
+	if path == "" {
+		return Opened{}, errors.New("choose a project first")
+	}
+	f, err := readProject(path, password)
+	if errors.Is(err, ErrProjectPassword) {
+		return Opened{Name: filepath.Base(path), NeedPassword: true}, nil
+	}
+	if err != nil {
+		return Opened{}, err
+	}
+	s.mu.Lock()
+	s.opening = ""
+	s.mu.Unlock()
+	p.SetIntercept(false)
+	loadProject(p, f)
+	s.checker.Clear()
+	for _, sm := range p.Hist.List() {
+		if e := p.Hist.Get(sm.ID); e != nil {
+			s.checker.Check(e)
+		}
+	}
+	return Opened{Name: filepath.Base(path), Entries: len(p.Hist.List()), UI: f.UI}, nil
 }
 
 // ---- repeater and commands ------------------------------------------------

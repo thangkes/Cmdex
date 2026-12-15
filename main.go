@@ -145,10 +145,16 @@ func runWindow(w window) {
 	bind := []any{b}
 	winOpts := &windows.Options{WebviewIsTransparent: false, WindowIsTranslucent: false}
 	if w.webdex {
+		filters := map[string][]wr.FileFilter{"har": {{DisplayName: "HAR (*.har)", Pattern: "*.har"}},
+			"project": {{DisplayName: "Webdex project (*.webdex)", Pattern: "*.webdex"}}}
 		svc := webdex.NewService(func(name string, data ...any) { <-ready; wr.EventsEmit(ctx, name, data...) },
-			func(name string) (string, error) {
-				return wr.SaveFileDialog(ctx, wr.SaveDialogOptions{DefaultFilename: name, Title: "Webdex",
-					Filters: []wr.FileFilter{{DisplayName: "HAR (*.har)", Pattern: "*.har"}}})
+			webdex.Dialogs{
+				Save: func(name, kind string) (string, error) {
+					return wr.SaveFileDialog(ctx, wr.SaveDialogOptions{DefaultFilename: name, Title: "Webdex", Filters: filters[kind]})
+				},
+				Open: func(kind string) (string, error) {
+					return wr.OpenFileDialog(ctx, wr.OpenDialogOptions{Title: "Webdex", Filters: filters[kind]})
+				},
 			}, app.Version)
 		bind = append(bind, svc)
 		winOpts.WindowClassName = webdex.WindowClass // its browser finds the window by it

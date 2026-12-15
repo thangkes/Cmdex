@@ -30,6 +30,10 @@ type Proxy struct {
 	OnHeld  func(Held)
 	// OnRecord sees each recorded entry itself (the passive checks).
 	OnRecord func(*Entry)
+	// OnCert is told about a certificate refused (once per host and
+	// certificate); OnFrames about WebSocket frames recorded on an entry.
+	OnCert   func(CertProblem)
+	OnFrames func(id int64, count int)
 
 	ln   net.Listener
 	addr string
@@ -41,6 +45,9 @@ type Proxy struct {
 	held      map[int64]*held
 	conns     map[net.Conn]struct{}
 	closed    bool
+	trust     map[string]string // host:port → certificate fingerprint
+	certSeen  map[string]bool
+	rules     ruleSet
 }
 
 // Held is a request Intercept is holding, as raw text to edit.
@@ -62,13 +69,23 @@ type decision struct {
 	drop bool
 }
 
-// MaxForward is the largest body the proxy passes on (it reads bodies whole).
+// MaxForward is the largest request body the proxy passes on (it reads
+// request bodies whole; responses larger than StreamAbove are streamed).
 const MaxForward = 64 << 20
 
 // NewProxy makes a proxy signing with ca and recording into hist.
 func NewProxy(ca *Authority, hist *History) *Proxy {
-	return &Proxy{CA: ca, Hist: hist, held: map[int64]*held{}, conns: map[net.Conn]struct{}{}, tr: newTransport()}
+	p := &Proxy{CA: ca, Hist: hist, held: map[int64]*held{}, conns: map[net.Conn]struct{}{}, tr: newTransport(),
+		trust: map[string]string{}, certSeen: map[string]bool{}}
+	p.tr.DialTLSContext = p.dialTLS // checks certificates, and knows the ones trusted
+	return p
 }
+
+// SetRules replaces the match-and-replace rules (after checking them).
+func (p *Proxy) SetRules(rules []Rule) error { return p.rules.set(rules) }
+
+// Rules returns the match-and-replace rules.
+func (p *Proxy) Rules() []Rule { return p.rules.list() }
 
 func newTransport() *http.Transport {
 	return &http.Transport{
@@ -80,7 +97,7 @@ func newTransport() *http.Transport {
 		DisableCompression:    true, // bodies pass as they are; Webdex decodes them to show
 		ForceAttemptHTTP2:     false,
 		ExpectContinueTimeout: time.Second,
-		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS10}, // old device pages; certificates are still checked
+		TLSClientConfig:       &tls.Config{}, // only its RootCAs is used (nil: the system's), by dialTLS
 	}
 }
 
@@ -403,6 +420,12 @@ func (p *Proxy) exchange(w net.Conn, br *bufio.Reader, req *http.Request, scheme
 		e.ID = p.Hist.newID()
 	}
 	raw := dumpRequest(req, body)
+	if record && !ws && (p.rules.has(RuleReqHead) || p.rules.has(RuleReqBody)) {
+		if nreq, nbody, ok := p.ruleRequest(raw, scheme, host); ok {
+			req, body, raw = nreq, nbody, dumpRequest(nreq, nbody)
+			e.Method, e.Path, e.Note = req.Method, req.URL.RequestURI(), "rule"
+		}
+	}
 	if record && !ws {
 		d, ok := p.hold(e.ID, req.Method, e.URL(), string(raw))
 		if !ok || d.drop {
@@ -420,7 +443,7 @@ func (p *Proxy) exchange(w net.Conn, br *bufio.Reader, req *http.Request, scheme
 				return false
 			}
 			req, body = nreq, nbody
-			e.Method, e.Path, e.Note = req.Method, req.URL.RequestURI(), "edited"
+			e.Method, e.Path, e.Note = req.Method, req.URL.RequestURI(), strings.TrimPrefix(e.Note+" · edited", " · ")
 			raw = dumpRequest(req, body)
 		}
 	}
@@ -428,29 +451,109 @@ func (p *Proxy) exchange(w net.Conn, br *bufio.Reader, req *http.Request, scheme
 	if ws {
 		return p.tunnel(w, br, req, scheme, host, e, record)
 	}
-	resp, rbody, err := p.send(req, body)
+	resp, rbody, whole, err := p.send(req, body)
 	e.Duration = time.Since(start)
 	if err != nil {
-		e.Note = "error: " + err.Error()
+		e.Note = strings.TrimPrefix(e.Note+" · error: "+err.Error(), " · ")
 		if record {
 			p.add(e)
 		}
 		writeError(w, http.StatusBadGateway, upstreamHelp(host, err))
 		return false
 	}
-	e.Status, e.Mime, e.RespLen = resp.StatusCode, mediaType(resp.Header), len(rbody)
+	e.Status, e.Mime = resp.StatusCode, mediaType(resp.Header)
+	keepAlive := !req.Close && !resp.Close
+	resp.Request = req
+	if !whole {
+		// streamed: passed on as it arrives, the first MaxBody bytes kept
+		defer resp.Body.Close()
+		head := dumpHead(resp)
+		cw := &countWriter{w: w}
+		resp.Close = !keepAlive
+		werr := resp.Write(cw)
+		e.Resp, e.RespLen = append(head, rbody[:min(len(rbody), MaxBody)]...), cw.body(len(head))
+		e.Note = strings.TrimPrefix(e.Note+" · streamed", " · ")
+		e.Duration = time.Since(start)
+		if record {
+			p.add(e)
+		}
+		return werr == nil && keepAlive
+	}
+	if record && (p.rules.has(RuleRespHead) || p.rules.has(RuleRespBody)) && p.ruleResponse(resp, &rbody) && !strings.Contains(e.Note, "rule") {
+		e.Note = strings.TrimPrefix(e.Note+" · rule", " · ")
+	}
+	e.RespLen = len(rbody)
 	e.Resp = keep(dumpResponse(resp, rbody))
 	if record {
 		p.add(e)
 	}
-	keepAlive := !req.Close && !resp.Close
 	resp.Close = !keepAlive
-	resp.Request = req
 	if err := resp.Write(w); err != nil {
 		return false
 	}
 	return keepAlive
 }
+
+// ruleRequest applies the request rules to raw; ok when they changed it.
+func (p *Proxy) ruleRequest(raw []byte, scheme, host string) (*http.Request, []byte, bool) {
+	head, body := split(raw)
+	h2, c1 := p.rules.apply(RuleReqHead, head)
+	b2, c2 := string(body), false
+	if headerOf(head, "Content-Encoding") == "" {
+		b2, c2 = p.rules.apply(RuleReqBody, string(body))
+	}
+	if !c1 && !c2 {
+		return nil, nil, false
+	}
+	req, nb, err := ParseRaw(strings.TrimRight(h2, "\r\n")+"\r\n\r\n"+b2, scheme, host)
+	if err != nil {
+		return nil, nil, false // a rule that breaks the request is not applied
+	}
+	return req, nb, true
+}
+
+// ruleResponse applies the response rules; it reports whether they changed it.
+func (p *Proxy) ruleResponse(resp *http.Response, body *[]byte) bool {
+	changed := false
+	if p.rules.has(RuleRespHead) {
+		var b strings.Builder
+		resp.Header.Write(&b)
+		if text, c := p.rules.apply(RuleRespHead, b.String()); c {
+			resp.Header, changed = headersOf("HTTP/1.1 200 OK\r\n"+text+"\r\n"), true
+		}
+	}
+	if p.rules.has(RuleRespBody) {
+		enc := resp.Header.Get("Content-Encoding")
+		plain, err := decode(*body, enc)
+		if err == nil {
+			if text, c := p.rules.apply(RuleRespBody, string(plain)); c {
+				*body, changed = []byte(text), true
+				resp.Header.Del("Content-Encoding") // sent decoded
+			}
+		}
+	}
+	if changed {
+		resp.Body = io.NopCloser(bytes.NewReader(*body))
+		resp.ContentLength = int64(len(*body))
+	}
+	return changed
+}
+
+// countWriter counts what is written (to know a streamed body's size).
+type countWriter struct {
+	w io.Writer
+	n int
+}
+
+func (c *countWriter) Write(b []byte) (int, error) {
+	n, err := c.w.Write(b)
+	c.n += n
+	return n, err
+}
+
+// body is about how much of what was written was the body (head excluded;
+// chunk framing, if any, is counted too).
+func (c *countWriter) body(head int) int { return max(0, c.n-head) }
 
 func (p *Proxy) add(e *Entry) {
 	if e.ID == 0 {
@@ -465,8 +568,10 @@ func (p *Proxy) add(e *Entry) {
 	}
 }
 
-// send passes req on and reads its response whole.
-func (p *Proxy) send(req *http.Request, body []byte) (*http.Response, []byte, error) {
+// send passes req on and reads its response: whole up to StreamAbove
+// (whole is true, the body is in the []byte); past that, the []byte holds
+// what was read so far and resp.Body gives all of it, to be streamed.
+func (p *Proxy) send(req *http.Request, body []byte) (*http.Response, []byte, bool, error) {
 	req.RequestURI = ""
 	if len(body) > 0 {
 		req.Body = io.NopCloser(bytes.NewReader(body))
@@ -478,22 +583,45 @@ func (p *Proxy) send(req *http.Request, body []byte) (*http.Response, []byte, er
 	req.Header.Del("Content-Length")
 	resp, err := p.tr.RoundTrip(req)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, false, err
 	}
-	defer resp.Body.Close()
-	rbody, err := io.ReadAll(io.LimitReader(resp.Body, MaxForward+1))
+	rbody, err := io.ReadAll(io.LimitReader(resp.Body, StreamAbove+1))
 	if err != nil {
-		return nil, nil, err
-	}
-	if len(rbody) > MaxForward {
-		return nil, nil, errors.New("the response is larger than 64 MB")
+		resp.Body.Close()
+		return nil, nil, false, err
 	}
 	removeHop(resp.Header, false)
+	resp.Header.Del("Content-Length")
+	if len(rbody) > StreamAbove {
+		rest := resp.Body
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.MultiReader(bytes.NewReader(rbody), rest), rest}
+		resp.TransferEncoding = nil
+		if resp.ContentLength < 0 {
+			resp.TransferEncoding = []string{"chunked"}
+		}
+		return resp, rbody, false, nil
+	}
+	resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(rbody))
 	resp.ContentLength = int64(len(rbody))
 	resp.TransferEncoding = nil
-	resp.Header.Del("Content-Length")
-	return resp, rbody, nil
+	return resp, rbody, true, nil
+}
+
+// dumpHead writes a response's status line and headers.
+func dumpHead(resp *http.Response) []byte {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "HTTP/1.1 %s\r\n", resp.Status)
+	h := resp.Header.Clone()
+	if resp.ContentLength >= 0 {
+		h.Set("Content-Length", strconv.FormatInt(resp.ContentLength, 10))
+	}
+	h.Write(&b)
+	b.WriteString("\r\n")
+	return b.Bytes()
 }
 
 // Repeat sends a request written by hand (Repeater) to scheme://host and
@@ -515,7 +643,7 @@ func (p *Proxy) Repeat(raw, scheme, host string) (*Entry, error) {
 		Path: req.URL.RequestURI(), Note: "repeater"}
 	raw2 := dumpRequest(req, body)
 	e.Req, e.ReqLen = keep(raw2), len(body)
-	resp, rbody, err := p.send(req, body)
+	resp, rbody, whole, err := p.send(req, body)
 	e.Duration = time.Since(start)
 	if err != nil {
 		e.Note = "repeater · error: " + err.Error()
@@ -523,7 +651,13 @@ func (p *Proxy) Repeat(raw, scheme, host string) (*Entry, error) {
 		return e, nil
 	}
 	e.Status, e.Mime, e.RespLen = resp.StatusCode, mediaType(resp.Header), len(rbody)
-	e.Resp = keep(dumpResponse(resp, rbody))
+	if whole {
+		e.Resp = keep(dumpResponse(resp, rbody))
+	} else {
+		n, _ := io.Copy(io.Discard, resp.Body) // read to the end for its size; only the start is kept
+		resp.Body.Close()
+		e.Resp, e.RespLen, e.Note = append(dumpHead(resp), rbody[:MaxBody]...), int(n), "repeater · streamed"
+	}
 	p.add(e)
 	return e, nil
 }
@@ -536,8 +670,7 @@ func (p *Proxy) tunnel(w net.Conn, br *bufio.Reader, req *http.Request, scheme, 
 	var up net.Conn
 	var err error
 	if scheme == "https" {
-		d := &tls.Dialer{Config: &tls.Config{ServerName: hostname(host), NextProtos: []string{"http/1.1"}, MinVersion: tls.VersionTLS10}}
-		up, err = d.DialContext(ctx, "tcp", host)
+		up, err = p.dialTLS(ctx, "tcp", withPort(host, "443"))
 	} else {
 		up, err = (&net.Dialer{}).DialContext(ctx, "tcp", withPort(host, "80"))
 	}
@@ -552,6 +685,10 @@ func (p *Proxy) tunnel(w net.Conn, br *bufio.Reader, req *http.Request, scheme, 
 	}
 	defer up.Close()
 	req.RequestURI = ""
+	if record {
+		req.Header.Del("Sec-WebSocket-Extensions") // no compression: messages stay readable
+		e.Req = keep(dumpRequest(req, nil))
+	}
 	if err := req.Write(up); err != nil {
 		return false
 	}
@@ -572,9 +709,40 @@ func (p *Proxy) tunnel(w net.Conn, br *bufio.Reader, req *http.Request, scheme, 
 	if _, err := w.Write(head.Bytes()); err != nil || resp.StatusCode != http.StatusSwitchingProtocols {
 		return false
 	}
+	var rec func(bool) func(Frame)
+	if record {
+		var mu sync.Mutex
+		var timer *time.Timer
+		rec = func(out bool) func(Frame) {
+			return func(f Frame) {
+				f.Out = out
+				e.addFrame(f)
+				if p.OnFrames == nil {
+					return
+				}
+				mu.Lock()
+				if timer == nil { // at most a few updates a second
+					timer = time.AfterFunc(300*time.Millisecond, func() {
+						mu.Lock()
+						timer = nil
+						mu.Unlock()
+						_, c := e.Frames()
+						p.OnFrames(e.ID, c)
+					})
+				}
+				mu.Unlock()
+			}
+		}
+	}
+	recFor := func(out bool) func(Frame) {
+		if rec == nil {
+			return nil
+		}
+		return rec(out)
+	}
 	done := make(chan struct{}, 2)
-	go func() { io.Copy(up, br); done <- struct{}{} }()
-	go func() { io.Copy(w, ubr); done <- struct{}{} }()
+	go func() { relayFrames(up, br, true, recFor(true)); done <- struct{}{} }()
+	go func() { relayFrames(w, ubr, false, recFor(false)); done <- struct{}{} }()
 	<-done
 	return false
 }
@@ -692,10 +860,13 @@ func writeError(w io.Writer, code int, msg string) {
 }
 
 func upstreamHelp(host string, err error) string {
+	var ut *UntrustedError
 	var cert *tls.CertificateVerificationError
 	switch {
+	case errors.As(err, &ut):
+		return "the certificate of " + ut.Problem.Host + " is not trusted (" + ut.Err.Error() + "), so Webdex did not connect. If this is your device, check the fingerprint Webdex shows (SHA-256 " + ut.Problem.Fingerprint + ") and choose Trust this device."
 	case errors.As(err, &cert):
-		return "the certificate of " + hostname(host) + " is not trusted (self-signed or expired), so Webdex did not connect. Trusting a device's own certificate comes in a later version."
+		return "the certificate of " + hostname(host) + " is not trusted (self-signed or expired), so Webdex did not connect."
 	default:
 		return "could not reach " + hostname(host) + ": " + err.Error()
 	}

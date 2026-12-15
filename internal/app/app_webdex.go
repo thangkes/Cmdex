@@ -13,11 +13,13 @@ import (
 // Webdex, the web testing window: a second Cmdex process like the notes
 // window (cmdex --webdex), with its browser, proxy and history all in that
 // process and in memory. It never opens the database and has no key to it.
-// It may ask Cmdex for two things only: paste a line into the terminal (the
-// user reads it and presses Enter), and add lines to a "Webdex" tab of the
-// masked log. Neither is written to disk.
+// It may ask Cmdex for three things only: paste a line into the terminal
+// (the user reads it and presses Enter), add lines to a "Webdex" tab of the
+// masked log (neither is written to disk), and read the payloads: the
+// library's commands the user marked as payloads (category "Payloads" or
+// tag "payload"), nothing else of the library.
 
-var webdexCalls = map[string]bool{"WebdexPaste": true, "WebdexLog": true}
+var webdexCalls = map[string]bool{"WebdexPaste": true, "WebdexLog": true, "WebdexPayloads": true}
 
 const webdexLogID = "webdex"
 
@@ -113,6 +115,48 @@ func (a *App) WebdexLog(lines []string) error {
 		lines = lines[n:]
 	}
 	return a.OpenViewer()
+}
+
+// Payload is a library command marked as a payload, for Webdex to insert.
+type Payload struct {
+	Name     string   `json:"name"`
+	Text     string   `json:"text"`
+	Category string   `json:"category"`
+	Tags     []string `json:"tags"`
+}
+
+// MaxPayloads is the most payloads Webdex is given.
+const MaxPayloads = 2000
+
+// IsPayload reports whether a command is marked as a payload.
+func IsPayload(c store.Command) bool {
+	if k := strings.ToLower(strings.TrimSpace(c.Category)); k == "payload" || k == "payloads" {
+		return true
+	}
+	for _, t := range c.Tags {
+		if k := strings.ToLower(strings.TrimSpace(t)); k == "payload" || k == "payloads" {
+			return true
+		}
+	}
+	return false
+}
+
+// WebdexPayloads lists the commands marked as payloads.
+func (a *App) WebdexPayloads() ([]Payload, error) {
+	if a.store == nil {
+		return nil, errors.New("the library is locked")
+	}
+	all, err := a.store.Commands()
+	if err != nil {
+		return nil, err
+	}
+	out := []Payload{}
+	for _, c := range all {
+		if IsPayload(c) && len(out) < MaxPayloads {
+			out = append(out, Payload{Name: c.Name, Text: c.Template, Category: c.Category, Tags: c.Tags})
+		}
+	}
+	return out, nil
 }
 
 // closeWebdex closes the Webdex window (shutdown).

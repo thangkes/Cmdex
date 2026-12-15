@@ -65,6 +65,12 @@ func sealedKey(password string, k sealedKDF) ([]byte, error) {
 
 // SealBackup encrypts a JSON backup with password.
 func SealBackup(plain []byte, password string) ([]byte, error) {
+	return SealAs(plain, password, SealedBackupFormat, "Encrypted Cmdex backup: import it in Cmdex (Library > Import) with its password.")
+}
+
+// SealAs encrypts data with password the same way, in a file of format
+// (Webdex's projects use it; never a backup's format).
+func SealAs(plain []byte, password, format, note string) ([]byte, error) {
 	if utf8.RuneCountInString(password) < MinBackupPassword {
 		return nil, ErrShortBackupPassword
 	}
@@ -72,8 +78,8 @@ func SealBackup(plain []byte, password string) ([]byte, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return nil, err
 	}
-	s := sealedBackup{Format: SealedBackupFormat, Version: 1,
-		Note:   "Encrypted Cmdex backup: import it in Cmdex (Library > Import) with its password.",
+	s := sealedBackup{Format: format, Version: 1,
+		Note:   note,
 		KDF:    sealedKDF{Name: "argon2id", Salt: base64.StdEncoding.EncodeToString(salt), Time: 3, Memory: 64 * 1024, Threads: 4},
 		Cipher: "aes-256-gcm"}
 	key, err := sealedKey(password, s.KDF)
@@ -93,25 +99,33 @@ func SealBackup(plain []byte, password string) ([]byte, error) {
 }
 
 // IsSealedBackup reports whether data is a backup sealed with a password.
-func IsSealedBackup(data []byte) bool {
+func IsSealedBackup(data []byte) bool { return IsSealedAs(data, SealedBackupFormat) }
+
+// IsSealedAs reports whether data was sealed with SealAs in format.
+func IsSealedAs(data []byte, format string) bool {
 	data = bytes.TrimPrefix(bytes.TrimSpace(data), BOM)
-	if !bytes.HasPrefix(data, []byte("{")) || !bytes.Contains(data[:min(len(data), 200)], []byte(SealedBackupFormat)) {
+	if !bytes.HasPrefix(data, []byte("{")) || !bytes.Contains(data[:min(len(data), 200)], []byte(format)) {
 		return false
 	}
 	var s struct {
 		Format string `json:"format"`
 	}
-	return json.Unmarshal(data, &s) == nil && s.Format == SealedBackupFormat
+	return json.Unmarshal(data, &s) == nil && s.Format == format
 }
 
 // OpenSealedBackup decrypts a sealed backup; the result is the JSON backup.
 func OpenSealedBackup(data []byte, password string) ([]byte, error) {
+	return OpenSealedAs(data, password, SealedBackupFormat)
+}
+
+// OpenSealedAs decrypts data sealed with SealAs in format.
+func OpenSealedAs(data []byte, password, format string) ([]byte, error) {
 	if password == "" {
 		return nil, ErrBackupPassword
 	}
 	var s sealedBackup
-	if err := json.Unmarshal(bytes.TrimPrefix(bytes.TrimSpace(data), BOM), &s); err != nil || s.Format != SealedBackupFormat {
-		return nil, errors.New("not a sealed Cmdex backup")
+	if err := json.Unmarshal(bytes.TrimPrefix(bytes.TrimSpace(data), BOM), &s); err != nil || s.Format != format {
+		return nil, errors.New("not a file sealed for this use")
 	}
 	if s.Version != 1 || s.Cipher != "aes-256-gcm" {
 		return nil, errors.New("this backup was sealed by a newer Cmdex")
