@@ -120,7 +120,7 @@ else
 fi
 if [ "$TEST" = 1 ]; then
 	step "4. test"
-	go test ./...
+	go test -tags "$tags" ./...
 fi
 step "4. build ($tags)"
 mkdir -p dist
