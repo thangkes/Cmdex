@@ -770,5 +770,19 @@
   "wd.atkConfirmRate": "About {r} per second, roughly {s} s in all.",
   "wd.atkConfirmScope": "Only hosts in Scope can be targeted. Stop any time.",
   "wd.atkStopped": "Stopped after {n} requests",
-  "wd.atkFinished": "Finished: {n} requests"
+  "wd.atkFinished": "Finished: {n} requests",
+  "wd.actTitle": "Checks.",
+  "wd.actHelp": "Send a few crafted values per parameter and read the answers. Only in-scope hosts, confirmed first.",
+  "wd.actRun": "Run checks",
+  "wd.actPickOne": "Choose at least one check",
+  "wd.actProgress": "{s} of {n}",
+  "wd.actConfirmTitle": "Run these active checks?",
+  "wd.actConfirm": "Webdex will send {n} crafted requests to {host} across {p} parameter(s), to look for these problems. Run it only on a site you are allowed to test.",
+  "wd.actConfirmNote": "These change one parameter at a time and read the answer; they do not try to exploit anything. Stop any time.",
+  "wd.iss.reflected-xss": "Reflected value (XSS)",
+  "wd.iss.reflected-xss.d": "A parameter comes back in the HTML without being escaped, so a script could be injected. Check by hand.",
+  "wd.iss.sql-error": "SQL error",
+  "wd.iss.sql-error.d": "A single quote in a parameter made a database error appear, a sign the value reaches a query unescaped.",
+  "wd.iss.open-redirect": "Open redirect",
+  "wd.iss.open-redirect.d": "A parameter sent the response to another host; such a redirect can be used in phishing links."
 }

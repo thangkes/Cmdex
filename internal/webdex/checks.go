@@ -35,6 +35,11 @@ const (
 	KindTokenURL     = "token-url"     // a credential in the address
 	KindPasswordHTTP = "password-http" // a password sent without TLS
 	KindJWTNone      = "jwt-none"      // a JWT signed with "none"
+
+	// Active-check kinds (findings from the active tests, not passive traffic).
+	KindOpenRedirect = "open-redirect" // a parameter sends a redirect off-site
+	KindReflectedXSS = "reflected-xss" // a parameter is reflected unescaped in HTML
+	KindSQLError     = "sql-error"     // a crafted value makes a database error appear
 )
 
 // Issue is one finding.
@@ -96,6 +101,27 @@ func (c *Checker) List() []Issue {
 	rank := map[string]int{LevelMedium: 0, LevelLow: 1, LevelInfo: 2}
 	sort.SliceStable(out, func(i, j int) bool { return rank[out[i].Level] < rank[out[j].Level] })
 	return out
+}
+
+// Add records a finding from an active test (not from passive traffic), the
+// same way Check does: once per host+detail, with the entry that showed it.
+// It returns the finding as stored, and whether it was new.
+func (c *Checker) Add(f Issue, entry int64, path string) (Issue, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	key := f.Kind + "\x00" + f.Host + "\x00" + f.Detail
+	if old := c.byKey[key]; old != nil {
+		old.Count++
+		return *old, false
+	}
+	if len(c.list) >= MaxIssues {
+		return Issue{}, false
+	}
+	f.ID, f.Count, f.Entry, f.Path = len(c.list)+1, 1, entry, path
+	n := f
+	c.byKey[key] = &n
+	c.list = append(c.list, &n)
+	return n, true
 }
 
 // Clear forgets every finding.

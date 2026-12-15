@@ -575,11 +575,47 @@ func (s *Service) StartAttack(cfg AttackConfig) error {
 	return nil
 }
 
-// StopAttack stops the run in progress, if any.
+// StopAttack stops the run in progress, if any (Intruder or active checks).
 func (s *Service) StopAttack() {
 	if p, err := s.ready(); err == nil {
 		p.run.stop()
 	}
+}
+
+// ActivePreview reports what the active checks would do, for the
+// confirmation shown before anything is sent.
+func (s *Service) ActivePreview(cfg AttackConfig, kinds []string) (AttackPlan, error) {
+	p, err := s.ready()
+	if err != nil {
+		return AttackPlan{}, err
+	}
+	return p.ActivePlan(cfg, kinds)
+}
+
+// StartActive runs the chosen active checks in the background, sending each
+// finding to the page as "wd:issues" (the same event the passive checks use)
+// and progress as "wd:active", then "wd:attack-done" at the end. Only one run
+// at a time. Call ActivePreview first — the user confirms the plan.
+func (s *Service) StartActive(cfg AttackConfig, kinds []string) error {
+	p, err := s.ready()
+	if err != nil {
+		return err
+	}
+	if _, err := p.ActivePlan(cfg, kinds); err != nil {
+		return err
+	}
+	ctx := p.run.start()
+	go func() {
+		err := p.Active(ctx, cfg, kinds, s.checker,
+			func(iss Issue) { s.emit("wd:issues", []Issue{iss}) },
+			func(sent, total int) { s.emit("wd:active", sent, total) })
+		msg := ""
+		if err != nil && !errors.Is(err, context.Canceled) {
+			msg = err.Error()
+		}
+		s.emit("wd:attack-done", msg, errors.Is(err, context.Canceled))
+	}()
+	return nil
 }
 
 // Command writes raw for target as a terminal line (format: curl or

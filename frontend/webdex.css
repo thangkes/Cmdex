@@ -208,6 +208,10 @@ table.atk-tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .atk-tbl tbody tr.hit { background: color-mix(in srgb, var(--warn-bg) 60%, transparent); }
 .atk-tbl tbody tr.err { color: var(--faint); }
 
+.active-row { padding: .3rem .6rem; border-top: 1px solid var(--line); display: grid; gap: .3rem; }
+.scope-help.thin { padding: 0; }
+.hbar.wrap { flex-wrap: wrap; }
+
 /* status bar */
 .wstat { flex: none; display: flex; align-items: center; gap: .6rem; padding: .3rem .8rem; border-top: 1px solid var(--line); background: var(--panel);
   color: var(--muted); font-size: .88rem; white-space: nowrap; overflow: hidden; }

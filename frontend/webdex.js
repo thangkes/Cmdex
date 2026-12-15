@@ -21,7 +21,7 @@ const W = {
   held: [], heldCur: 0,
   tab: "history",
   reps: [], repCur: 0, repNext: 1,
-  atk: { raw: "", target: "", payloads: "", rate: 10, results: [], running: false, sort: "n" },
+  atk: { raw: "", target: "", payloads: "", rate: 10, results: [], running: false, sort: "n", checks: { "reflected-xss": true, "sql-error": true, "open-redirect": true }, prog: null },
   scope: [],
   issues: [],
   rules: [], rulesEdit: null, trusted: {}, certs: [], modal: false, project: "",
@@ -49,6 +49,7 @@ window.addEventListener("DOMContentLoaded", () => {
   window.runtime.EventsOn("wd:frames", (id, n) => framesArrived(id, n));
   window.runtime.EventsOn("wd:attack", r => attackResult(r));
   window.runtime.EventsOn("wd:attack-done", (err, stopped) => attackDone(err, stopped));
+  window.runtime.EventsOn("wd:active", (sent, total) => activeProgress(sent, total));
   wireTop();
   wireSplit();
   window.go.viewer.Bridge.Ready();
@@ -512,7 +513,45 @@ function renderAttack(pane) {
     run, stop,
     a.running ? h("span", { class: "rp-meta" }, t("wd.atkRunning", { n: a.results.length })) : (a.results.length ? h("span", { class: "rp-meta" }, t("wd.atkDoneN", { n: a.results.length })) : null)));
 
+  pane.appendChild(activeRow(a));
   pane.appendChild(attackTable(a));
+}
+
+function activeRow(a) {
+  const box = h("div", { class: "active-row" });
+  box.appendChild(h("div", { class: "scope-help thin" }, h("b", {}, t("wd.actTitle")), " ", t("wd.actHelp")));
+  const chk = (kind) => h("label", { class: "chk" },
+    h("input", { type: "checkbox", checked: !!a.checks[kind], onchange: e => { a.checks[kind] = e.target.checked; } }),
+    t("wd.iss." + kind));
+  const run = h("button", { type: "button", class: "pill sm", disabled: a.running, onclick: () => startActive() }, t("wd.actRun"));
+  box.appendChild(h("div", { class: "hbar wrap" },
+    chk("reflected-xss"), chk("sql-error"), chk("open-redirect"),
+    run,
+    a.prog ? h("span", { class: "rp-meta" }, t("wd.actProgress", { s: a.prog[0], n: a.prog[1] })) : null));
+  return box;
+}
+
+async function startActive() {
+  const a = W.atk;
+  const kinds = Object.keys(a.checks).filter(k => a.checks[k]);
+  if (!kinds.length) { setStatus(t("wd.actPickOne"), true); return; }
+  const cfg = { raw: a.raw, target: a.target, payloads: [], rate: a.rate };
+  let plan;
+  try { plan = await wd.ActivePreview(cfg, kinds); } catch (e) { setStatus(errText(e), true); return; }
+  const ok = await wdDialog(t("wd.actConfirmTitle"), [
+    h("p", { class: "soft" }, t("wd.actConfirm", { n: plan.requests, host: plan.host, p: plan.positions })),
+    h("p", { class: "note" }, t("wd.atkConfirmRate", { r: plan.rate, s: plan.seconds })),
+    h("p", { class: "note" }, t("wd.actConfirmNote"))],
+    [{ label: t("common.cancel"), value: false }, { label: t("wd.atkRunN", { n: plan.requests }), pri: true, value: true }]);
+  if (!ok) return;
+  a.prog = [0, plan.requests];
+  try { await wd.StartActive(cfg, kinds); a.running = true; render(); }
+  catch (e) { a.prog = null; setStatus(errText(e), true); }
+}
+
+function activeProgress(sent, total) {
+  W.atk.prog = [sent, total];
+  if (W.tab === "attack") render();
 }
 
 function markPosition(ed) {
@@ -568,7 +607,7 @@ function attackResult(r) {
 }
 
 function attackDone(err, stopped) {
-  W.atk.running = false;
+  W.atk.running = false; W.atk.prog = null;
   if (err) setStatus(errText(err), true);
   else setStatus(t(stopped ? "wd.atkStopped" : "wd.atkFinished", { n: W.atk.results.length }));
   if (W.tab === "attack") render();
