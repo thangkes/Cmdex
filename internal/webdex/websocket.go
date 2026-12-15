@@ -91,9 +91,8 @@ func relayFrames(dst io.Writer, src *bufio.Reader, out bool, rec func(Frame)) er
 			copy(key[:], hdr[n:n+4])
 			n += 4
 		}
-		if _, err := dst.Write(hdr[:n]); err != nil {
-			return err
-		}
+		// The frame is recorded before it is passed on: the other side cannot
+		// answer it before then, so the record keeps the real order.
 		keepN := int(min(size, uint64(FramePreview)))
 		var kept []byte
 		if rec != nil && keepN > 0 {
@@ -101,35 +100,38 @@ func relayFrames(dst io.Writer, src *bufio.Reader, out bool, rec func(Frame)) er
 			if _, err := io.ReadFull(src, kept); err != nil {
 				return err
 			}
-			if _, err := dst.Write(kept); err != nil {
-				return err
+		}
+		if rec != nil {
+			plain := append([]byte(nil), kept...)
+			if masked {
+				for i := range plain {
+					plain[i] ^= key[i%4]
+				}
 			}
+			f := Frame{Time: time.Now().UnixMilli(), Out: out, Op: opNames[op], Len: int(size), Cut: uint64(len(kept)) < size}
+			if f.Op == "" {
+				f.Op = "op" + strconv.Itoa(int(op))
+			}
+			if op == 8 && len(plain) >= 2 { // close: a code, then a reason
+				f.Text = closeText(plain)
+			} else if utf8.Valid(plain) && op != 2 {
+				f.Text = string(plain)
+			} else {
+				f.Text, f.Binary = hex.EncodeToString(plain), true
+			}
+			rec(f)
+		}
+		if _, err := dst.Write(hdr[:n]); err != nil {
+			return err
+		}
+		if _, err := dst.Write(kept); err != nil {
+			return err
 		}
 		if rest := int64(size) - int64(len(kept)); rest > 0 {
 			if _, err := io.CopyN(dst, src, rest); err != nil {
 				return err
 			}
 		}
-		if rec == nil {
-			continue
-		}
-		if masked {
-			for i := range kept {
-				kept[i] ^= key[i%4]
-			}
-		}
-		f := Frame{Time: time.Now().UnixMilli(), Out: out, Op: opNames[op], Len: int(size), Cut: uint64(len(kept)) < size}
-		if f.Op == "" {
-			f.Op = "op" + strconv.Itoa(int(op))
-		}
-		if op == 8 && len(kept) >= 2 { // close: a code, then a reason
-			f.Text = closeText(kept)
-		} else if utf8.Valid(kept) && op != 2 {
-			f.Text = string(kept)
-		} else {
-			f.Text, f.Binary = hex.EncodeToString(kept), true
-		}
-		rec(f)
 	}
 }
 
