@@ -215,6 +215,8 @@ A rule gives a name (`LABEL-1`) or hides the value (`••••••`). Every
 
 ### Webdex
 
+<p align="center"><img src="docs/img/webdex.png" width="780" alt="Webdex: example.com open in the browser on the left; on the right the History tab lists its requests and shows the request headers, with tabs for Intercept, Repeater, Comparer, Decoder, Site map, Findings, Rules and Scope"></p>
+
 **Webdex** (in the menu, Windows for now) is a window for testing websites you are allowed to test: a browser on the left, what it sends and receives on the right. Drag the bar between them, or put the browser in a window of its own (⧉) on another screen; Ctrl + / Ctrl − / Ctrl 0 change the text size of the right side.
 
 - **History**: every request and response, filtered by host, path or status, with images, CSS and fonts hidden if you like; headers coloured, cookies and credentials marked, JSON indented.
@@ -432,6 +434,8 @@ Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong **một cửa sổ r
 **Sao chép và dán trong terminal**: chuột phải trong terminal để sao chép đoạn đang chọn hoặc toàn bộ nội dung, dán, chọn tất cả hoặc xoá màn hình. Ctrl+C sao chép khi đang bôi đen và ngắt lệnh khi không; dán nhiều dòng sẽ được hỏi lại trước.
 
 ### Webdex
+
+<p align="center"><img src="docs/img/webdex.png" width="780" alt="Webdex: example.com mở trong trình duyệt bên trái; bên phải tab History liệt kê các request và hiện header của request, cùng các tab Intercept, Repeater, Comparer, Decoder, Site map, Findings, Rules và Scope"></p>
 
 **Webdex** (trên menu, hiện chỉ có trên Windows) là cửa sổ để kiểm thử những trang web bạn được phép kiểm thử: trình duyệt bên trái, những gì nó gửi và nhận bên phải. Kéo thanh ở giữa để đổi tỉ lệ, hoặc tách trình duyệt ra cửa sổ riêng (⧉) sang màn hình khác; Ctrl + / Ctrl − / Ctrl 0 đổi cỡ chữ của phần bên phải.
 
