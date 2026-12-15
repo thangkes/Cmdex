@@ -790,7 +790,7 @@ function renderIssues(pane) {
     box.appendChild(h("div", { class: "iss" },
       h("span", { class: "lvl " + f.level }, t("wd.lvl." + f.level)),
       h("div", { class: "iss-main" },
-        h("div", {}, h("b", {}, t("wd.iss." + f.kind)), f.detail ? h("code", {}, f.detail) : null),
+        h("div", {}, h("b", {}, t("wd.iss." + f.kind)), f.kind === "idor" ? h("span", { class: "iss-hint", title: t("wd.issHintTip") }, t("wd.issHint")) : null, f.detail ? h("code", {}, f.detail) : null),
         h("div", { class: "rp-meta" }, t("wd.iss." + f.kind + ".d")),
         h("div", { class: "rp-meta ell" }, f.host + f.path.split("?")[0] + (f.count > 1 ? " · " + t("wd.issCount", { n: f.count }) : ""))),
       h("button", { type: "button", class: "pill sm", onclick: () => { W.filter = ""; showTab("history"); pick(f.entry); } }, t("wd.issShow"))));

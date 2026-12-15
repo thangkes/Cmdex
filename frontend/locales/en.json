@@ -798,5 +798,9 @@
   "wd.sessPrefix": "Value prefix",
   "wd.sessNote": "The login request is sent as written, in scope, and recorded like any request. Its token stays in memory only.",
   "wd.sessSaved": "Session handling on",
-  "wd.sessOff": "Session handling off"
+  "wd.sessOff": "Session handling off",
+  "wd.iss.idor": "Direct id (possible IDOR)",
+  "wd.iss.idor.d": "Warning: a hint only, not a confirmed flaw. An authenticated request named a resource by a direct numeric id. Nothing was sent and no access was tested. Check by hand — ideally with a second account — whether changing the id returns another user's data. Do not assume a problem from this alone.",
+  "wd.issHint": "hint — verify by hand",
+  "wd.issHintTip": "A lead to check, not a confirmed vulnerability."
 }

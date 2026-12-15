@@ -31,6 +31,7 @@ var reportKinds = map[string]kindInfo{
 	KindOpenRedirect: {"Open redirect", "A parameter sent the response to another host."},
 	KindReflectedXSS: {"Reflected value (XSS)", "A parameter came back unescaped in an HTML body."},
 	KindSQLError:     {"SQL error", "A quote in a parameter made a database error appear."},
+	KindIDOR:         {"Direct id (possible IDOR)", "An authenticated request named a resource by a direct numeric id. A hint only: nothing was sent and no access was confirmed. Check by hand, ideally with a second account, whether another id returns another user's data."},
 }
 
 func kindTitle(kind string) string {

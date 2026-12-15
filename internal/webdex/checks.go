@@ -35,6 +35,7 @@ const (
 	KindTokenURL     = "token-url"     // a credential in the address
 	KindPasswordHTTP = "password-http" // a password sent without TLS
 	KindJWTNone      = "jwt-none"      // a JWT signed with "none"
+	KindIDOR         = "idor"          // an authenticated request names a resource by a direct numeric id
 
 	// Active-check kinds (findings from the active tests, not passive traffic).
 	KindOpenRedirect = "open-redirect" // a parameter sends a redirect off-site
@@ -136,6 +137,14 @@ var (
 	jwtLike     = regexp.MustCompile(`^eyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*$`)
 	hasDigit    = regexp.MustCompile(`\d`)
 	passwordIn  = regexp.MustCompile(`(?i)(^|&|")(password|passwd|pwd|pass)("\s*:|=)`)
+
+	// a direct numeric id in a path segment, e.g. /users/12, /invoice/4821.
+	// Four or more digits, or a short segment that is only digits; this keeps
+	// out version numbers (v1, /2024/) and random-looking long hex ids.
+	idPathSeg = regexp.MustCompile(`/(\d{4,}|\d{1,3})(?:/|$)`)
+	// an id-like query parameter: a name ending in id (id, userId, order_id…)
+	// or exactly "id", whose value is only digits.
+	idParamName = regexp.MustCompile(`(?i)(^|_)(id)$`)
 )
 
 func findings(e *Entry) []Issue {
@@ -164,6 +173,18 @@ func findings(e *Entry) []Issue {
 	if a := reqH.Get("Authorization"); a != "" {
 		if tok, ok := strings.CutPrefix(a, "Bearer "); ok && jwtAlgNone(strings.TrimSpace(tok)) {
 			add(KindJWTNone, LevelMedium, "Authorization")
+		}
+	}
+
+	// IDOR: an authenticated GET that names a resource by a direct numeric id.
+	// This is a passive hint — nothing is sent. The detail is the endpoint with
+	// the id blanked, so each endpoint is flagged once however many ids it saw.
+	if method := methodOf(reqHead); method == "GET" || method == "" {
+		authed := reqH.Get("Cookie") != "" || reqH.Get("Authorization") != ""
+		if authed {
+			if spot := idorSpot(e.Path); spot != "" {
+				add(KindIDOR, LevelLow, spot)
+			}
 		}
 	}
 
@@ -224,6 +245,50 @@ func headersOf(head string) http.Header {
 			return h
 		}
 	}
+}
+
+// methodOf returns the request method from the first line ("" if unknown).
+func methodOf(head string) string {
+	line, _, _ := strings.Cut(head, "\n")
+	m, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+	return strings.ToUpper(m)
+}
+
+// idorSpot reports whether a path names a resource by a direct numeric id,
+// and if so returns the endpoint with the id blanked (so each endpoint is
+// flagged once). It returns "" when there is no such id. Nothing is sent.
+func idorSpot(rawPath string) string {
+	u, err := url.Parse(rawPath)
+	if err != nil {
+		return ""
+	}
+	path := u.Path
+	// a numeric id in a path segment
+	if loc := idPathSeg.FindStringSubmatchIndex(path); loc != nil {
+		spot := path[:loc[2]] + "{id}" + path[loc[3]:]
+		return clip(spot, 120)
+	}
+	// an id-like query parameter with a digits-only value
+	for k, vs := range u.Query() {
+		if !idParamName.MatchString(k) {
+			continue
+		}
+		for _, v := range vs {
+			if v != "" && !hasNonDigit(v) {
+				return clip(path+"?"+k+"={id}", 120)
+			}
+		}
+	}
+	return ""
+}
+
+func hasNonDigit(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return true
+		}
+	}
+	return false
 }
 
 // cookieFlags names a cookie and the protections it lacks ("" if none).

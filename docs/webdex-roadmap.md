@@ -33,7 +33,8 @@ Webdex is Cmdex's web testing window. It is built in phases; each one is tested,
 Only inside the declared scope, with a rate limit.
 
 - **Intruder-lite** (done): mark positions with §…§, run a payload list, sort results by status or length; only hosts in scope, a rate limit, a confirmation before each run, stop any time.
-- **Selected active checks** (done, except IDOR): open redirect, reflected parameters (signs of XSS), SQL errors in responses — each sends a few crafted values per parameter, in scope and rate-limited, confirmed first; findings land in the Findings tab.
+- **Selected active checks** (done): open redirect, reflected parameters (signs of XSS), SQL errors in responses — each sends a few crafted values per parameter, in scope and rate-limited, confirmed first; findings land in the Findings tab.
+- **IDOR hint** (done, passive): flags authenticated GETs that name a resource by a direct numeric id. Sends nothing — a lead to check by hand (ideally with a second account), not a confirmed flaw; shown with a "hint" badge and a clear warning.
 - **Session handling**: refresh an expired token automatically.
 - **Report**: findings gathered as Markdown/PDF, with weaknesses and limits stated plainly.
 - **Linux**: the same features with WebKitGTK.
@@ -71,7 +72,8 @@ Webdex là cửa sổ kiểm thử web của Cmdex. Nó được làm theo từn
 Chỉ trong phạm vi đã khai báo, có giới hạn tốc độ.
 
 - **Intruder rút gọn** (đã xong): đánh dấu vị trí bằng §…§, chạy danh sách payload, xếp kết quả theo mã hoặc độ dài; chỉ host trong phạm vi, có giới hạn tốc độ, xác nhận trước mỗi lần chạy, dừng lúc nào cũng được.
-- **Kiểm tra chủ động có chọn lọc** (đã xong, trừ IDOR): open redirect, tham số bị phản chiếu (dấu hiệu XSS), lỗi SQL trong response — mỗi mục gửi vài giá trị thử cho mỗi tham số, trong phạm vi và có giới hạn tốc độ, xác nhận trước; phát hiện hiện ở tab Phát hiện.
+- **Kiểm tra chủ động có chọn lọc** (đã xong): open redirect, tham số bị phản chiếu (dấu hiệu XSS), lỗi SQL trong response — mỗi mục gửi vài giá trị thử cho mỗi tham số, trong phạm vi và có giới hạn tốc độ, xác nhận trước; phát hiện hiện ở tab Phát hiện.
+- **Dấu hiệu IDOR** (đã xong, passive): cờ các GET có xác thực gọi tài nguyên bằng ID số trực tiếp. Không gửi gì thêm — chỉ là chỗ cần tự kiểm (tốt nhất bằng tài khoản thứ hai), chưa phải lỗ hổng đã xác nhận; hiển thị kèm nhãn "dấu hiệu" và cảnh báo rõ.
 - **Phiên đăng nhập**: tự làm mới token hết hạn.
 - **Báo cáo**: gom phát hiện thành Markdown/PDF, ghi rõ cả điểm yếu và giới hạn.
 - **Linux**: cùng tính năng, dùng WebKitGTK.

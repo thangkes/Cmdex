@@ -798,5 +798,9 @@
   "wd.sessPrefix": "Tiền tố giá trị",
   "wd.sessNote": "Request đăng nhập được gửi đúng như đã viết, trong phạm vi, và được ghi như mọi request. Token chỉ nằm trong bộ nhớ.",
   "wd.sessSaved": "Đã bật phiên đăng nhập",
-  "wd.sessOff": "Đã tắt phiên đăng nhập"
+  "wd.sessOff": "Đã tắt phiên đăng nhập",
+  "wd.iss.idor": "ID trực tiếp (có thể IDOR)",
+  "wd.iss.idor.d": "Cảnh báo: chỉ là dấu hiệu, chưa phải lỗ hổng đã xác nhận. Một request có xác thực gọi tài nguyên bằng ID số trực tiếp. Webdex không gửi gì thêm và không thử truy cập. Hãy kiểm thủ công — tốt nhất bằng một tài khoản thứ hai — xem đổi ID có đọc được dữ liệu của người khác không. Đừng kết luận có lỗi chỉ từ dấu hiệu này.",
+  "wd.issHint": "dấu hiệu — tự kiểm",
+  "wd.issHintTip": "Chỗ cần soi, chưa phải lỗ hổng đã xác nhận."
 }
