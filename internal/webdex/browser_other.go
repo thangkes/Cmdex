@@ -1,11 +1,11 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package webdex
 
 import "errors"
 
-// Webdex's browser is Windows-only for now (WebView2); on Linux it will use
-// WebKitGTK.
+// Webdex's browser needs WebView2 (Windows) or WebKitGTK (Linux). On any
+// other platform it is unavailable.
 
 type Browser struct{}
 
