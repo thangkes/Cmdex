@@ -21,6 +21,7 @@ const W = {
   held: [], heldCur: 0,
   tab: "history",
   reps: [], repCur: 0, repNext: 1,
+  atk: { raw: "", target: "", payloads: "", rate: 10, results: [], running: false, sort: "n" },
   scope: [],
   issues: [],
   rules: [], rulesEdit: null, trusted: {}, certs: [], modal: false, project: "",
@@ -30,7 +31,7 @@ const W = {
 };
 
 const SECRET_HEADERS = new Set(["cookie", "set-cookie", "authorization", "proxy-authorization", "x-api-key", "x-auth-token", "x-csrf-token", "x-xsrf-token", "api-key"]);
-const TABS = ["history", "intercept", "repeater", "comparer", "decoder", "sitemap", "issues", "rules", "scope"];
+const TABS = ["history", "intercept", "repeater", "attack", "comparer", "decoder", "sitemap", "issues", "rules", "scope"];
 const SHOW_MAX = 300000; // characters drawn in a pane; the rest is noted
 
 // ---- start ------------------------------------------------------------------
@@ -46,6 +47,8 @@ window.addEventListener("DOMContentLoaded", () => {
   window.runtime.EventsOn("wd:issues", list => issuesArrived(list || []));
   window.runtime.EventsOn("wd:cert", c => certArrived(c));
   window.runtime.EventsOn("wd:frames", (id, n) => framesArrived(id, n));
+  window.runtime.EventsOn("wd:attack", r => attackResult(r));
+  window.runtime.EventsOn("wd:attack-done", (err, stopped) => attackDone(err, stopped));
   wireTop();
   wireSplit();
   window.go.viewer.Bridge.Ready();
@@ -198,7 +201,7 @@ function render() {
   if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
   const pane = clear(document.getElementById("pane"));
   ({ history: renderHistory, intercept: renderIntercept, repeater: renderRepeater, comparer: renderComparer, decoder: renderDecoder,
-    sitemap: renderSiteMap, issues: renderIssues, rules: renderRules, scope: renderScope })[W.tab](pane);
+    sitemap: renderSiteMap, issues: renderIssues, rules: renderRules, scope: renderScope, attack: renderAttack })[W.tab](pane);
   renderCerts();
   statusBar();
   document.getElementById("icBtn").classList.toggle("on", W.intercept);
@@ -371,6 +374,7 @@ function actions(getRaw, getTarget, ids) {
   };
   bar.appendChild(menuBtn);
   bar.appendChild(h("button", { type: "button", class: "pill sm", onclick: () => toRepeater(getRaw(), getTarget()) }, t("wd.toRepeater")));
+  bar.appendChild(h("button", { type: "button", class: "pill sm", title: t("wd.toAttackD"), onclick: () => toAttack(getRaw(), getTarget()) }, t("wd.toAttack")));
   if (ids) bar.appendChild(h("button", { type: "button", class: "pill sm", onclick: async () => {
     try { await cmdex("WebdexLog", await wd.LogLines(ids)); setStatus(t("wd.logged")); } catch (err) { setStatus(errText(err), true); }
   } }, t("wd.toLog")));
@@ -471,6 +475,103 @@ function renderRepeater(pane) {
     cur.busy = false; render();
   };
   pane.appendChild(actions(() => cur.raw, () => cur.target, cur.resp ? [cur.resp.id] : null));
+}
+
+// ---- active tests: Intruder-lite -------------------------------------------
+
+function toAttack(raw, target) {
+  W.atk.raw = (raw || "").replace(/\r\n/g, "\n");
+  W.atk.target = target || "";
+  W.atk.results = [];
+  showTab("attack");
+}
+
+function renderAttack(pane) {
+  const a = W.atk;
+  pane.appendChild(h("div", { class: "scope-help" },
+    h("b", {}, t("wd.atkTitle")), " ", t("wd.atkHelp")));
+
+  const target = h("input", { class: "field mono", value: a.target, placeholder: "https://host", spellcheck: "false", oninput: e => { a.target = e.target.value; } });
+  const ed = h("textarea", { class: "code atk-raw", spellcheck: "false", placeholder: t("wd.atkRawHelp"), oninput: e => { a.raw = e.target.value; } });
+  ed.value = a.raw;
+  const mark = h("button", { type: "button", class: "pill sm", title: t("wd.atkMarkD"), onmousedown: e => e.preventDefault(), onclick: () => markPosition(ed) }, "§ " + t("wd.atkMark"));
+  pane.appendChild(h("div", { class: "hbar rel" }, h("span", { class: "rp-meta" }, t("wd.target")), target, mark));
+
+  const pays = h("textarea", { class: "code atk-pays", spellcheck: "false", placeholder: t("wd.atkPayHelp"), oninput: e => { a.payloads = e.target.value; } });
+  pays.value = a.payloads;
+  pane.appendChild(h("div", { class: "atk-split" },
+    h("div", { class: "atk-col" }, h("span", { class: "rp-meta" }, t("wd.atkReq")), ed, h("span", { class: "rp-meta" }, payloadButton(() => pays))),
+    h("div", { class: "atk-col" }, h("span", { class: "rp-meta" }, t("wd.atkPay", { n: countPayloads(a.payloads) })), pays)));
+
+  const rate = h("input", { class: "field num", type: "number", min: "1", max: "50", value: String(a.rate), oninput: e => { a.rate = Math.max(1, Math.min(50, +e.target.value || 10)); } });
+  const run = h("button", { type: "button", class: "pill sm pri", disabled: a.running }, t("wd.atkRun"));
+  run.onclick = () => startAttack();
+  const stop = h("button", { type: "button", class: "pill sm", disabled: !a.running, onclick: () => wd.StopAttack() }, t("wd.atkStop"));
+  pane.appendChild(h("div", { class: "hbar" },
+    h("span", { class: "rp-meta" }, t("wd.atkRate")), rate,
+    run, stop,
+    a.running ? h("span", { class: "rp-meta" }, t("wd.atkRunning", { n: a.results.length })) : (a.results.length ? h("span", { class: "rp-meta" }, t("wd.atkDoneN", { n: a.results.length })) : null)));
+
+  pane.appendChild(attackTable(a));
+}
+
+function markPosition(ed) {
+  const s = ed.selectionStart, e = ed.selectionEnd;
+  if (s === e) { setStatus(t("wd.atkSelectFirst"), true); return; }
+  const v = ed.value;
+  W.atk.raw = v.slice(0, s) + "§" + v.slice(s, e) + "§" + v.slice(e);
+  render();
+}
+
+function countPayloads(text) {
+  return (text || "").split("\n").filter(l => l.trim() !== "").length;
+}
+
+function attackTable(a) {
+  if (!a.results.length) return h("div", { class: "empty sm" }, t("wd.atkNoResults"));
+  const rows = a.results.slice();
+  const key = a.sort;
+  rows.sort((x, y) => key === "status" ? x.status - y.status : key === "length" ? x.length - y.length : x.n - y.n);
+  const head = (k, label) => h("th", { onclick: () => { a.sort = k; render(); }, class: "sortable" + (a.sort === k ? " on" : "") }, label);
+  const tbl = h("table", { class: "atk-tbl" },
+    h("thead", {}, h("tr", {}, head("n", "#"), h("th", {}, t("wd.atkColPayload")), head("status", t("wd.atkColStatus")), head("length", t("wd.atkColLength")), h("th", {}, "ms"), h("th", {}, ""))),
+    h("tbody", {}, rows.map(r => h("tr", { class: r.error ? "err" : (r.note === "reflected" ? "hit" : ""), onclick: () => { if (r.id) pick(r.id); } },
+      h("td", {}, String(r.n)),
+      h("td", { class: "mono ell", title: r.payload }, r.payload),
+      h("td", {}, r.error ? "—" : String(r.status)),
+      h("td", {}, r.error ? "" : size(r.length)),
+      h("td", {}, r.error ? "" : String(Math.round(r.ms))),
+      h("td", { class: "rp-meta" }, r.error ? r.error : (r.note === "reflected" ? t("wd.atkReflected") : ""))))));
+  return h("div", { class: "atk-results" }, tbl);
+}
+
+async function startAttack() {
+  const a = W.atk;
+  const cfg = { raw: a.raw, target: a.target, payloads: a.payloads.split("\n"), rate: a.rate };
+  let plan;
+  try { plan = await wd.AttackPreview(cfg); } catch (e) { setStatus(errText(e), true); return; }
+  const ok = await wdDialog(t("wd.atkConfirmTitle"), [
+    h("p", { class: "soft" }, t("wd.atkConfirm", { n: plan.requests, host: plan.host, pos: plan.positions })),
+    h("p", { class: "note" }, t("wd.atkConfirmRate", { r: plan.rate, s: plan.seconds })),
+    h("p", { class: "note" }, t("wd.atkConfirmScope"))],
+    [{ label: t("common.cancel"), value: false }, { label: t("wd.atkRunN", { n: plan.requests }), pri: true, value: true }]);
+  if (!ok) return;
+  a.results = [];
+  try { await wd.StartAttack(cfg); a.running = true; render(); }
+  catch (e) { setStatus(errText(e), true); }
+}
+
+function attackResult(r) {
+  if (!W.atk.running) W.atk.running = true;
+  W.atk.results.push(r);
+  if (W.tab === "attack") render();
+}
+
+function attackDone(err, stopped) {
+  W.atk.running = false;
+  if (err) setStatus(errText(err), true);
+  else setStatus(t(stopped ? "wd.atkStopped" : "wd.atkFinished", { n: W.atk.results.length }));
+  if (W.tab === "attack") render();
 }
 
 // ---- comparer ---------------------------------------------------------------

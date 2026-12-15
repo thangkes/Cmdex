@@ -1,6 +1,7 @@
 package webdex
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -534,6 +535,51 @@ func (s *Service) Repeat(raw, target string) (Detail, error) {
 		return Detail{}, err
 	}
 	return e.Detail(), nil
+}
+
+// ---- active tests (Intruder-lite) ------------------------------------------
+
+// AttackPreview reports what a run would do, for the confirmation shown
+// before anything is sent.
+func (s *Service) AttackPreview(cfg AttackConfig) (AttackPlan, error) {
+	p, err := s.ready()
+	if err != nil {
+		return AttackPlan{}, err
+	}
+	return p.Plan(cfg)
+}
+
+// StartAttack runs cfg in the background, sending each answer to the page as
+// a "wd:attack" event, then "wd:attack-done" at the end (with an error
+// message, or empty on success or when stopped). Only one run at a time; a
+// new one stops the one before. Call AttackPreview first — the user confirms
+// the plan it returns before this is called.
+func (s *Service) StartAttack(cfg AttackConfig) error {
+	p, err := s.ready()
+	if err != nil {
+		return err
+	}
+	if _, err := p.Plan(cfg); err != nil { // refuse out-of-scope or oversized up front
+		return err
+	}
+	ctx := p.run.start()
+	go func() {
+		err := p.Attack(ctx, cfg, func(r AttackResult) { s.emit("wd:attack", r) })
+		msg := ""
+		if err != nil && !errors.Is(err, context.Canceled) {
+			msg = err.Error()
+		}
+		stopped := errors.Is(err, context.Canceled)
+		s.emit("wd:attack-done", msg, stopped)
+	}()
+	return nil
+}
+
+// StopAttack stops the run in progress, if any.
+func (s *Service) StopAttack() {
+	if p, err := s.ready(); err == nil {
+		p.run.stop()
+	}
 }
 
 // Command writes raw for target as a terminal line (format: curl or

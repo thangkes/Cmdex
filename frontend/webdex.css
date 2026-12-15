@@ -191,6 +191,23 @@ textarea.dec-in { flex: 0 0 30%; }
 .dec-grp.rel { position: relative; }
 textarea.scope-ed { flex: 0 0 7.5rem; }
 
+/* active tests (Intruder-lite) */
+.atk-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.6fr 1fr; gap: .6rem; padding: 0 .6rem; }
+.atk-col { display: flex; flex-direction: column; gap: .3rem; min-height: 0; }
+textarea.atk-raw { flex: 1; min-height: 6rem; }
+textarea.atk-pays { flex: 1; min-height: 6rem; }
+.field.num { width: 4.5rem; }
+.atk-results { flex: 1; min-height: 0; overflow: auto; padding: 0 .6rem; }
+table.atk-tbl { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.atk-tbl th, .atk-tbl td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.atk-tbl th.sortable { cursor: pointer; user-select: none; }
+.atk-tbl th.sortable.on { color: var(--accent); }
+.atk-tbl td.ell { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
+.atk-tbl tbody tr { cursor: pointer; }
+.atk-tbl tbody tr:hover { background: var(--panel-2); }
+.atk-tbl tbody tr.hit { background: color-mix(in srgb, var(--warn-bg) 60%, transparent); }
+.atk-tbl tbody tr.err { color: var(--faint); }
+
 /* status bar */
 .wstat { flex: none; display: flex; align-items: center; gap: .6rem; padding: .3rem .8rem; border-top: 1px solid var(--line); background: var(--panel);
   color: var(--muted); font-size: .88rem; white-space: nowrap; overflow: hidden; }

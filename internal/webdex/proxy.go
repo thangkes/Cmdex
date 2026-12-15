@@ -48,6 +48,7 @@ type Proxy struct {
 	trust     map[string]string // host:port → certificate fingerprint
 	certSeen  map[string]bool
 	rules     ruleSet
+	run       runState // the active test in progress, if any
 }
 
 // Held is a request Intercept is holding, as raw text to edit.
@@ -627,6 +628,20 @@ func dumpHead(resp *http.Response) []byte {
 // Repeat sends a request written by hand (Repeater) to scheme://host and
 // records it, whatever the scope.
 func (p *Proxy) Repeat(raw, scheme, host string) (*Entry, error) {
+	e, err := p.fire(raw, scheme, host, "repeater")
+	if err != nil {
+		return nil, err
+	}
+	e.ID = p.Hist.newID()
+	p.add(e)
+	return e, nil
+}
+
+// fire sends a raw request as written (no rules, no hold) and returns what
+// came back as an Entry not yet recorded (no ID, not added to the history).
+// An upstream failure goes in the note, not the error; the error is for a
+// request that cannot be sent at all. Used by Repeater and the active tests.
+func (p *Proxy) fire(raw, scheme, host, note string) (*Entry, error) {
 	req, body, err := ParseRaw(raw, scheme, host)
 	if err != nil {
 		return nil, err
@@ -639,15 +654,14 @@ func (p *Proxy) Repeat(raw, scheme, host string) (*Entry, error) {
 	}
 	removeHop(req.Header, false)
 	start := time.Now()
-	e := &Entry{ID: p.Hist.newID(), Time: start, Method: req.Method, Scheme: scheme, Host: hostForURL(scheme, host),
-		Path: req.URL.RequestURI(), Note: "repeater"}
+	e := &Entry{Time: start, Method: req.Method, Scheme: scheme, Host: hostForURL(scheme, host),
+		Path: req.URL.RequestURI(), Note: note}
 	raw2 := dumpRequest(req, body)
 	e.Req, e.ReqLen = keep(raw2), len(body)
 	resp, rbody, whole, err := p.send(req, body)
 	e.Duration = time.Since(start)
 	if err != nil {
-		e.Note = "repeater · error: " + err.Error()
-		p.add(e)
+		e.Note = note + " · error: " + err.Error()
 		return e, nil
 	}
 	e.Status, e.Mime, e.RespLen = resp.StatusCode, mediaType(resp.Header), len(rbody)
@@ -656,9 +670,8 @@ func (p *Proxy) Repeat(raw, scheme, host string) (*Entry, error) {
 	} else {
 		n, _ := io.Copy(io.Discard, resp.Body) // read to the end for its size; only the start is kept
 		resp.Body.Close()
-		e.Resp, e.RespLen, e.Note = append(dumpHead(resp), rbody[:MaxBody]...), int(n), "repeater · streamed"
+		e.Resp, e.RespLen, e.Note = append(dumpHead(resp), rbody[:MaxBody]...), int(n), note+" · streamed"
 	}
-	p.add(e)
 	return e, nil
 }
 

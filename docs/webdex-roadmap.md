@@ -32,7 +32,7 @@ Webdex is Cmdex's web testing window. It is built in phases; each one is tested,
 
 Only inside the declared scope, with a rate limit.
 
-- **Intruder-lite**: mark positions, run a payload list, sort results by length or status.
+- **Intruder-lite** (done): mark positions with §…§, run a payload list, sort results by status or length; only hosts in scope, a rate limit, a confirmation before each run, stop any time.
 - **Selected active checks**: open redirect, reflected parameters (signs of XSS), SQL errors in responses, IDOR by changing IDs.
 - **Session handling**: refresh an expired token automatically.
 - **Report**: findings gathered as Markdown/PDF, with weaknesses and limits stated plainly.
@@ -70,7 +70,7 @@ Webdex là cửa sổ kiểm thử web của Cmdex. Nó được làm theo từn
 
 Chỉ trong phạm vi đã khai báo, có giới hạn tốc độ.
 
-- **Intruder rút gọn**: đánh dấu vị trí, chạy danh sách payload, xếp kết quả theo độ dài hoặc mã.
+- **Intruder rút gọn** (đã xong): đánh dấu vị trí bằng §…§, chạy danh sách payload, xếp kết quả theo mã hoặc độ dài; chỉ host trong phạm vi, có giới hạn tốc độ, xác nhận trước mỗi lần chạy, dừng lúc nào cũng được.
 - **Kiểm tra chủ động có chọn lọc**: open redirect, tham số bị phản chiếu (dấu hiệu XSS), lỗi SQL trong response, IDOR bằng cách đổi ID.
 - **Phiên đăng nhập**: tự làm mới token hết hạn.
 - **Báo cáo**: gom phát hiện thành Markdown/PDF, ghi rõ cả điểm yếu và giới hạn.
