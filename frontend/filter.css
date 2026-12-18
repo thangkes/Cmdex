@@ -26,16 +26,34 @@ pre { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; }
 .fbtn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
 .fbtn.primary:hover:not(:disabled) { filter: brightness(1.05); }
 
-/* drop zone (shown until a file is loaded; also highlights on drag-over) */
-.fdrop { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; margin: 1rem; border: 2px dashed var(--line-3);
+/* intake: drop a file on the left, paste text on the right, an "or" between.
+   Whichever one the user is using, the other is hidden. */
+.fintake { flex: 1 1 auto; display: flex; align-items: stretch; gap: 0; margin: 1rem; min-height: 0; }
+.fintake .for { display: flex; align-items: center; color: var(--faint); font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; padding: 0 1rem; }
+
+/* drop zone (shown until an input is given; also highlights on drag-over) */
+.fdrop { flex: 1 1 0; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--line-3);
   border-radius: .8rem; color: var(--muted); text-align: center; transition: border-color .12s, background .12s; }
 .fdrop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text-2); }
 .fdrop-in svg { width: 3rem; height: 3rem; opacity: .7; }
 .fdrop-in p { margin: .4rem 0; }
 .fdrop-in p:first-of-type { font-size: 1.1rem; color: var(--text-2); }
-/* once a file is loaded, the drop zone shrinks to a slim strip so a new file
-   can still be dropped but the panes get the room */
-body.has-file .fdrop { flex: none; margin: .6rem .7rem 0; padding: .35rem; }
+
+/* paste box */
+.fpaste { flex: 1 1 0; display: flex; flex-direction: column; gap: .5rem; }
+.fpaste textarea { flex: 1 1 auto; min-height: 7rem; resize: none; padding: .6em .7em; border-radius: .6rem;
+  border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 1.5; }
+.fpaste textarea:focus { outline: 0; border-color: var(--accent); }
+.fpaste .fbtn { align-self: flex-end; }
+
+/* when the user is pasting, hide the file option; show only the paste box */
+.fintake.pasting .fdrop, .fintake.pasting .for { display: none; }
+
+/* once an input is loaded, the intake shrinks to a slim file-drop strip so a
+   new file can still be dropped, and the paste box is put away */
+body.has-file .fintake { flex: none; margin: .6rem .7rem 0; }
+body.has-file .fintake .for, body.has-file .fpaste { display: none; }
+body.has-file .fdrop { flex: none; padding: .35rem; }
 body.has-file .fdrop-in svg { width: 1.3rem; height: 1.3rem; }
 body.has-file .fdrop-in { display: flex; align-items: center; gap: .5rem; }
 body.has-file .fdrop-in p { margin: 0; font-size: .9rem; }

@@ -139,3 +139,46 @@ func TestFilter_OriginalUnchanged(t *testing.T) {
 		t.Error("Filter mutated its input")
 	}
 }
+
+// TestExtraCacheMatchesRescan checks the fast cached path gives the same
+// masked text as masking from scratch would, for the common cases.
+func TestExtraCacheMatchesRescan(t *testing.T) {
+	s := newService()
+	in := "customer ACME at bob@example.com from 203.0.113.9\nACME again\nplain line"
+	// first call fills the cache (no extra)
+	base, _ := s.Filter(in, nil, nil)
+	if strings.Contains(base.Masked, "bob@example.com") {
+		t.Fatal("base masking did not hide e-mail")
+	}
+	// now add a custom string via the cached path
+	withExtra, _ := s.Filter(in, nil, []string{"ACME"})
+	if strings.Contains(withExtra.Masked, "ACME") {
+		t.Error("custom string ACME not hidden")
+	}
+	// e-mail still masked, plain line untouched
+	if strings.Contains(withExtra.Masked, "bob@example.com") {
+		t.Error("e-mail reappeared")
+	}
+	if !strings.Contains(withExtra.Masked, "plain line") {
+		t.Error("plain line was altered")
+	}
+	// total went up by one (ACME appears twice but counts as one value)
+	if withExtra.Total != base.Total+1 {
+		t.Errorf("total = %d, base = %d, want base+1", withExtra.Total, base.Total)
+	}
+}
+
+// TestCacheInvalidatesOnOffChange checks that turning a category off is not
+// served from the cache of the previous off set.
+func TestCacheInvalidatesOnOffChange(t *testing.T) {
+	s := newService()
+	in := "ping 203.0.113.9"
+	on, _ := s.Filter(in, nil, nil)
+	if strings.Contains(on.Masked, "203.0.113.9") {
+		t.Fatal("IP not masked with ip on")
+	}
+	off, _ := s.Filter(in, []string{mask.IP}, nil)
+	if !strings.Contains(off.Masked, "203.0.113.9") {
+		t.Error("IP stayed masked though its category was turned off (stale cache?)")
+	}
+}

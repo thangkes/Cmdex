@@ -14,6 +14,7 @@ package filter
 import (
 	"errors"
 	"os"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -49,6 +50,17 @@ type Dialogs struct {
 type Service struct {
 	dlg  Dialogs
 	base Config // the configuration as loaded (category defaults, rules, known)
+
+	// cache of the last category/rule masking (the heavy part: a full scan of
+	// the file through every pattern). Adding a "mask this too" string does not
+	// change it, so it is reused and only the extra strings are replaced — no
+	// rescan. Keyed by the text and the set of categories turned off.
+	cacheText   string
+	cacheOffKey string
+	cacheMasked string
+	cacheStats  map[string]int
+	cacheTotal  int
+	cacheValid  bool
 }
 
 // NewService makes the service.
@@ -60,6 +72,7 @@ func NewService(dlg Dialogs) *Service {
 // window (the page reads it over the bridge at start and hands it here).
 func (s *Service) Load(c Config) {
 	s.base = c
+	s.cacheValid = false // the rules changed: the cached masking is stale
 }
 
 // SaveNameFor is the suggested save name for a file: base.masked.ext.
@@ -104,7 +117,25 @@ type FilterResult struct {
 // temporary override of the loaded defaults); extra lists exact strings the
 // user asked to mask too ("mask this"). Nothing here changes the main
 // configuration.
+//
+// The category/rule masking (a full scan of the file through every pattern,
+// the slow part) is cached for the same text and the same off set, so adding
+// a "mask this too" string reuses it and only replaces the extra strings — no
+// rescan. The extra strings are applied to the already-masked text, so a
+// string the categories already masked is simply no longer there to replace.
 func (s *Service) Filter(text string, off []string, extra []string) (FilterResult, error) {
+	offKey := offKey(off)
+	if !s.cacheValid || s.cacheText != text || s.cacheOffKey != offKey {
+		masked, stats, total := s.maskBase(text, off)
+		s.cacheText, s.cacheOffKey = text, offKey
+		s.cacheMasked, s.cacheStats, s.cacheTotal = masked, stats, total
+		s.cacheValid = true
+	}
+	return s.withExtra(extra), nil
+}
+
+// maskBase runs the category/rule masking over the whole file (the slow part).
+func (s *Service) maskBase(text string, off []string) (string, map[string]int, int) {
 	cfg := mask.Config{Known: s.base.Known, Rules: s.base.Rules, Cats: map[string]bool{}}
 	for _, c := range s.base.Cats {
 		cfg.Cats[c.Cat] = c.On
@@ -119,9 +150,6 @@ func (s *Service) Filter(text string, off []string, extra []string) (FilterResul
 		}
 	}
 	st := mask.Compile(cfg).New()
-	for _, v := range extra {
-		st.Hide(v)
-	}
 	var b strings.Builder
 	b.Grow(len(text) + len(text)/8)
 	lines := strings.Split(text, "\n")
@@ -131,7 +159,52 @@ func (s *Service) Filter(text string, off []string, extra []string) (FilterResul
 		}
 		b.WriteString(st.Line(ln))
 	}
-	return FilterResult{Masked: b.String(), Stats: st.Stats(), Total: st.Total()}, nil
+	return b.String(), st.Stats(), st.Total()
+}
+
+// withExtra applies the user's "mask this too" strings to the cached
+// category-masked text, counting each one that still appears. This is a plain
+// text replacement, no patterns and no rescan, so it is fast however large
+// the file is. Longest strings first, so a string that contains another is
+// replaced whole.
+func (s *Service) withExtra(extra []string) FilterResult {
+	stats := map[string]int{}
+	for k, v := range s.cacheStats {
+		stats[k] = v
+	}
+	total := s.cacheTotal
+	masked := s.cacheMasked
+	if len(extra) > 0 {
+		list := append([]string(nil), extra...)
+		sort.SliceStable(list, func(i, j int) bool { return len(list[i]) > len(list[j]) })
+		hidden := 0
+		for _, v := range list {
+			if len(v) < 2 {
+				continue
+			}
+			if strings.Contains(masked, v) {
+				masked = strings.ReplaceAll(masked, v, mask.Hidden)
+				hidden++
+			}
+		}
+		if hidden > 0 {
+			// counted under Secret, as the masking engine counts a hidden
+			// string (mask.State.Line), so the total matches a full rescan
+			stats[mask.Secret] += hidden
+			total += hidden
+		}
+	}
+	return FilterResult{Masked: masked, Stats: stats, Total: total}
+}
+
+// offKey turns the set of turned-off categories into a stable cache key.
+func offKey(off []string) string {
+	if len(off) == 0 {
+		return ""
+	}
+	list := append([]string(nil), off...)
+	sort.Strings(list)
+	return strings.Join(list, ",")
 }
 
 // Save writes the masked text to a file the user picks. name is the

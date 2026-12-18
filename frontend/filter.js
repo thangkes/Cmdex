@@ -76,6 +76,20 @@ function wire() {
     if (f) readFile(f);
   });
 
+  // paste text: as the box gets content, hide the file drop zone (and vice
+  // versa), so only the way being used is shown
+  const paste = document.getElementById("pasteText");
+  const pasteBtn = document.getElementById("pasteBtn");
+  paste.addEventListener("input", () => {
+    const has = paste.value.trim().length > 0;
+    pasteBtn.disabled = !has;
+    document.getElementById("intake").classList.toggle("pasting", has);
+  });
+  paste.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); filterPasted(); }
+  });
+  pasteBtn.addEventListener("click", filterPasted);
+
   document.getElementById("saveBtn").addEventListener("click", save);
   document.getElementById("copyBtn").addEventListener("click", copy);
   document.getElementById("cats").addEventListener("click", catsPopover);
@@ -97,25 +111,35 @@ function readFile(file) {
   if (file.size > 8 << 20) { setStatus(t("flt.tooBig"), true); return; }
   const r = new FileReader();
   r.onerror = () => setStatus(t("flt.readFail"), true);
-  r.onload = async () => {
-    try {
-      const res = await flt.Read(file.name, String(r.result || ""));
-      // a new file: drop everything from the previous one
-      F.name = res.name;
-      F.orig = res.text;
-      F.extra = [];
-      F.off = new Set();
-      closeMenu();
-      document.body.classList.add("has-file");
-      document.getElementById("work").hidden = false;
-      document.getElementById("clearBtn").hidden = false;
-      document.getElementById("fileName").textContent = res.name + (res.note === "truncated" ? " · " + t("flt.truncated") : "");
-      await refilter();
-    } catch (e) {
-      setStatus(errText(e), true);
-    }
-  };
+  r.onload = () => loadText(file.name, String(r.result || ""));
   r.readAsText(file);
+}
+
+// filterPasted takes the text pasted into the box and masks it like a file.
+function filterPasted() {
+  const text = document.getElementById("pasteText").value;
+  if (!text.trim()) return;
+  loadText("pasted.txt", text);
+}
+
+// loadText checks a piece of text (from a file or pasted) and shows it masked.
+// A new input drops everything from the previous one.
+async function loadText(name, text) {
+  try {
+    const res = await flt.Read(name, text);
+    F.name = res.name;
+    F.orig = res.text;
+    F.extra = [];
+    F.off = new Set();
+    closeMenu();
+    document.body.classList.add("has-file");
+    document.getElementById("work").hidden = false;
+    document.getElementById("clearBtn").hidden = false;
+    document.getElementById("fileName").textContent = res.name + (res.note === "truncated" ? " · " + t("flt.truncated") : "");
+    await refilter();
+  } catch (e) {
+    setStatus(errText(e), true);
+  }
 }
 
 // clearSession forgets the loaded file and returns to the empty state, so a
@@ -130,6 +154,11 @@ function clearSession() {
   renderText("orig", "");
   clear(document.getElementById("masked"));
   document.getElementById("stats").textContent = "";
+  // reset the paste box and show both intake options again
+  const paste = document.getElementById("pasteText");
+  paste.value = "";
+  document.getElementById("pasteBtn").disabled = true;
+  document.getElementById("intake").classList.remove("pasting");
 }
 
 async function refilter() {
