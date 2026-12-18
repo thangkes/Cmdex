@@ -219,7 +219,7 @@ A rule gives a name (`LABEL-1`) or hides the value (`••••••`). Every
 
 **Filter a file** (in the menu) opens a window that masks a whole file the way the masked log masks a terminal — for sharing a config or a log without its secrets. It works on Windows and Linux.
 
-Drop a text file onto the window (or use **Open file…**). The original is shown on the left, a masked copy on the right, with a count of what was masked ("masked 4: 1 e-mail, 1 IP…"). It uses the same categories and rules as the masked log; **What is masked** turns kinds on or off for this file only (it does not change your masked-log settings). Select text in the original and choose **Mask this too** to hide that exact text as well.
+Drop a text file onto the window (or use **Open file…**). The original is shown on the left, a masked copy on the right (with the masked parts highlighted, like the shared log window), and a count of what was masked ("masked 4: 1 e-mail, 1 IP…"). It uses the same categories and rules as the masked log; **What is masked** turns kinds on or off for this file only (it does not change your masked-log settings). Select text in either panel and right-click for **Copy** or **Mask this too** (masking hides that exact text everywhere, in this file only). **Clear** empties the window for a different file; dropping a new file also resets the previous one.
 
 - **Save masked file** writes the masked copy next to the original name: `config.txt` → `config.masked.txt`, `server.log` → `server.masked.log`. Only the masked text is ever written.
 - **Copy masked** puts the masked text on the clipboard.
@@ -496,7 +496,7 @@ Mỗi luật đặt tên thay thế (`NHAN-1`) hoặc ẩn hẳn (`••••�
 
 **Lọc file** (trên menu) mở một cửa sổ che cả một file, giống như log đã che che đầu ra terminal — để chia sẻ một file cấu hình hay file log mà không lộ bí mật. Chạy được trên cả Windows và Linux.
 
-Kéo một file văn bản vào cửa sổ (hoặc dùng **Mở file…**). Bản gốc hiện bên trái, bản đã che bên phải, kèm số đếm đã che gì ("đã che 4: 1 email, 1 IP…"). Nó dùng đúng các loại và luật của log đã che; mục **Che những gì** cho bật/tắt từng loại chỉ cho riêng file này (không đổi cấu hình log đã che của bạn). Bôi đen chữ trong bản gốc rồi chọn **Che cả cái này** để ẩn luôn đúng đoạn đó.
+Kéo một file văn bản vào cửa sổ (hoặc dùng **Mở file…**). Bản gốc hiện bên trái, bản đã che bên phải (các chỗ đã che được tô nổi, giống cửa sổ log chia sẻ), kèm số đếm đã che gì ("đã che 4: 1 email, 1 IP…"). Nó dùng đúng các loại và luật của log đã che; mục **Che những gì** cho bật/tắt từng loại chỉ cho riêng file này (không đổi cấu hình log đã che của bạn). Bôi đen chữ ở một trong hai khung rồi chuột phải để chọn **Copy** hoặc **Che cả cái này** (che sẽ ẩn đúng đoạn đó ở mọi nơi, chỉ trong file này). Nút **Xóa** dọn cửa sổ để nạp file khác; kéo file mới cũng tự reset file cũ.
 
 - **Lưu file đã che** ghi bản đã che theo tên cũ: `config.txt` → `config.masked.txt`, `server.log` → `server.masked.log`. Chỉ bản đã che được ghi ra.
 - **Copy bản đã che** đưa chữ đã che vào clipboard.

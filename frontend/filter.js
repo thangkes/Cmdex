@@ -28,6 +28,11 @@ const F = {
 
 const CAT_ORDER = ["secret", "key", "ip", "mac", "email", "serial", "user", "host", "domain"];
 
+// reMasked finds the masked parts of a line so they can be highlighted: the
+// hidden mark (••••••) and pseudonyms like IP-1, HOST-2, SN-3. Same shapes as
+// the shared log window.
+const reMasked = /(••••••|\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+\b)/g;
+
 window.addEventListener("DOMContentLoaded", () => {
   applyTheme("graphite");
   window.runtime.EventsOn("view", m => { if (m.t === "hello") hello(m); if (m.t === "focus") window.focus(); });
@@ -74,13 +79,18 @@ function wire() {
   document.getElementById("saveBtn").addEventListener("click", save);
   document.getElementById("copyBtn").addEventListener("click", copy);
   document.getElementById("cats").addEventListener("click", catsPopover);
+  document.getElementById("clearBtn").addEventListener("click", clearSession);
   document.getElementById("showOrig").addEventListener("change", e => {
     document.getElementById("panes").classList.toggle("one", !e.target.checked);
   });
 
-  // "mask this too": select text in the original pane, a button appears
-  document.getElementById("orig").addEventListener("mouseup", maskSelection);
-  document.getElementById("orig").addEventListener("keyup", maskSelection);
+  // right-click a selection in either pane: Copy or Masking
+  for (const id of ["orig", "masked"]) {
+    document.getElementById(id).addEventListener("contextmenu", onContext);
+  }
+  // close the menu on any click elsewhere or on Escape
+  document.addEventListener("mousedown", e => { if (!e.target.closest(".selmenu")) closeMenu(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 }
 
 function readFile(file) {
@@ -90,10 +100,15 @@ function readFile(file) {
   r.onload = async () => {
     try {
       const res = await flt.Read(file.name, String(r.result || ""));
+      // a new file: drop everything from the previous one
       F.name = res.name;
       F.orig = res.text;
       F.extra = [];
+      F.off = new Set();
+      closeMenu();
+      document.body.classList.add("has-file");
       document.getElementById("work").hidden = false;
+      document.getElementById("clearBtn").hidden = false;
       document.getElementById("fileName").textContent = res.name + (res.note === "truncated" ? " · " + t("flt.truncated") : "");
       await refilter();
     } catch (e) {
@@ -103,14 +118,28 @@ function readFile(file) {
   r.readAsText(file);
 }
 
+// clearSession forgets the loaded file and returns to the empty state, so a
+// different file can be dropped cleanly.
+function clearSession() {
+  F.name = ""; F.orig = ""; F.masked = ""; F.extra = []; F.off = new Set();
+  closeMenu();
+  document.body.classList.remove("has-file");
+  document.getElementById("work").hidden = true;
+  document.getElementById("clearBtn").hidden = true;
+  document.getElementById("fileName").textContent = "";
+  renderText("orig", "");
+  clear(document.getElementById("masked"));
+  document.getElementById("stats").textContent = "";
+}
+
 async function refilter() {
-  if (F.busy) return;
+  if (F.busy) { F.pending = true; return; }
   F.busy = true;
   try {
     const res = await flt.Filter(F.orig, [...F.off], F.extra);
     F.masked = res.masked;
     renderText("orig", F.orig);
-    renderText("masked", res.masked);
+    renderMasked(res.masked);
     renderStats(res.stats, res.total);
     const has = F.orig.length > 0;
     document.getElementById("saveBtn").disabled = !has;
@@ -119,13 +148,28 @@ async function refilter() {
     setStatus(errText(e), true);
   } finally {
     F.busy = false;
+    if (F.pending) { F.pending = false; refilter(); }
   }
 }
 
 // renderText fills a <pre> with text as text nodes only (never HTML).
 function renderText(id, text) {
-  const pre = document.getElementById(id);
-  pre.textContent = text;
+  document.getElementById(id).textContent = text;
+}
+
+// renderMasked fills the masked pane, wrapping each masked part in a
+// highlighted span. Everything is added as text nodes or plain spans, never
+// as HTML, so file content cannot inject markup.
+function renderMasked(text) {
+  const pre = clear(document.getElementById("masked"));
+  let last = 0;
+  reMasked.lastIndex = 0;
+  for (const m of text.matchAll(reMasked)) {
+    if (m.index > last) pre.appendChild(document.createTextNode(text.slice(last, m.index)));
+    pre.appendChild(h("span", { class: "mk" }, m[0]));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) pre.appendChild(document.createTextNode(text.slice(last)));
 }
 
 function renderStats(stats, total) {
@@ -143,28 +187,44 @@ function renderStats(stats, total) {
   el.textContent = t("flt.hid", { n: total }) + (parts.length ? " — " + parts.join(", ") : "");
 }
 
-function maskSelection() {
+// ---- right-click menu (Copy / Masking) --------------------------------------
+
+function onContext(e) {
   const sel = window.getSelection();
-  const text = sel ? String(sel).trim() : "";
-  removeMaskBtn();
-  if (!text || text.length < 2 || text.length > 200 || /[\r\n]/.test(text)) return;
-  const range = sel.getRangeAt(0).getBoundingClientRect();
-  const btn = h("button", { type: "button", class: "maskbtn", id: "maskBtn" }, t("flt.maskThis"));
-  btn.style.left = Math.max(8, range.left) + "px";
-  btn.style.top = (range.top - 34) + "px";
-  btn.addEventListener("mousedown", e => e.preventDefault());
-  btn.addEventListener("click", () => {
-    if (!F.extra.includes(text)) F.extra.push(text);
-    removeMaskBtn();
-    window.getSelection().removeAllRanges();
-    refilter();
-  });
-  document.body.appendChild(btn);
+  const text = sel ? String(sel) : "";
+  if (!text.trim()) { closeMenu(); return; } // no selection: let the default menu be
+  e.preventDefault();
+  const trimmed = text.trim();
+  const canMask = trimmed.length >= 2 && trimmed.length <= 2000 && !/[\r\n]/.test(trimmed);
+  showMenu(e.clientX, e.clientY, text, trimmed, canMask);
 }
 
-function removeMaskBtn() {
-  const b = document.getElementById("maskBtn");
-  if (b) b.remove();
+function showMenu(x, y, raw, trimmed, canMask) {
+  closeMenu();
+  const menu = h("div", { class: "selmenu", id: "selMenu" });
+  const copyItem = h("button", { type: "button", class: "selitem" }, t("flt.copySel"));
+  copyItem.addEventListener("click", async () => { closeMenu(); await copyText(raw); });
+  menu.appendChild(copyItem);
+  const maskItem = h("button", { type: "button", class: "selitem" + (canMask ? "" : " off") }, t("flt.maskThis"));
+  if (canMask) {
+    maskItem.addEventListener("click", () => {
+      closeMenu();
+      if (!F.extra.includes(trimmed)) F.extra.push(trimmed);
+      window.getSelection().removeAllRanges();
+      refilter();
+    });
+  }
+  menu.appendChild(maskItem);
+  document.body.appendChild(menu);
+  // keep the menu on screen
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(x, window.innerWidth - r.width - 8) + "px";
+  menu.style.top = Math.min(y, window.innerHeight - r.height - 8) + "px";
+}
+
+function closeMenu() {
+  const m = document.getElementById("selMenu");
+  if (m) m.remove();
 }
 
 function catsPopover() {
@@ -218,17 +278,23 @@ async function nameFor() {
   try { return await flt.SaveNameFor(F.name); } catch { return (F.name || "filtered") + ".masked.txt"; }
 }
 
-async function copy() {
+function copy() { copyText(F.masked).then(ok => { if (ok) setStatus(t("flt.copied")); }); }
+
+// copyText copies text to the clipboard, with a textarea fallback. Returns
+// whether it succeeded (and shows its own error toast if not).
+async function copyText(text) {
   try {
-    await navigator.clipboard.writeText(F.masked);
-    setStatus(t("flt.copied"));
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    // fallback: a hidden textarea
     const ta = h("textarea", { style: { position: "fixed", opacity: "0" } });
-    ta.value = F.masked;
+    ta.value = text;
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand("copy"); setStatus(t("flt.copied")); } catch { setStatus(t("flt.copyFail"), true); }
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
     ta.remove();
+    if (!ok) setStatus(t("flt.copyFail"), true);
+    return ok;
   }
 }

@@ -562,6 +562,8 @@
   "filter.fail": "Không mở được cửa sổ lọc file",
   "flt.title": "Lọc file",
   "flt.open": "Mở file…",
+  "flt.clear": "Xóa",
+  "flt.copySel": "Copy",
   "flt.cats": "Che những gì",
   "flt.copy": "Copy bản đã che",
   "flt.save": "Lưu file đã che",
