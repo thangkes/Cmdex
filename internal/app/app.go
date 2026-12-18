@@ -56,6 +56,9 @@ type App struct {
 	webdexMu  sync.Mutex
 	webdexWin *childProc // the Webdex window (app_webdex.go)
 
+	filterMu  sync.Mutex
+	filterWin *childProc // the file-filter window (app_filter.go)
+
 	locked    string // lockOpen, or what the database waits for (dbkey.go)
 	readyOnce sync.Once
 }
@@ -115,6 +118,7 @@ func (a *App) shutdown(context.Context) {
 	a.closeLogs()
 	a.closeNotes()
 	a.closeWebdex()
+	a.closeFilter()
 	a.mu.Lock()
 	for _, s := range a.sessions {
 		s.conn.Close()

@@ -127,6 +127,7 @@ async function start() {
   initProtection();
   initNotes();
   initWebdex();
+  initFilter();
   await setLang(App.lang);
   showView("work");
   refreshCollectBadge();
@@ -159,5 +160,21 @@ function initWebdex() {
   window.runtime.EventsOn("webdex:paste", (line, secrets) => {
     showView("work");
     runLine(line, 0, Array.isArray(secrets) ? secrets : []);
+  });
+}
+
+// The file-filter window (cmdex --filter): drag in a text file, mask it with
+// the same rules as the terminal log, save or copy the masked copy. It works
+// on Windows and Linux (no browser needed).
+function initFilter() {
+  const b = document.getElementById("filterBtn");
+  b.hidden = false;
+  b.title = t("filter.open");
+  b.addEventListener("click", async () => {
+    try { await api.OpenFilter(); } catch (e) { setStatus(t("filter.fail") + ": " + errText(e), true); }
+  });
+  window.runtime.EventsOn("filter:state", (on, failed) => {
+    b.classList.toggle("on", !!on);
+    if (failed) setStatus(t("filter.fail"), true);
   });
 }

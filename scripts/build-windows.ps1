@@ -30,6 +30,8 @@ try {
     if ($LASTEXITCODE) { throw "genicon failed" }
     go run ./tools/genicon -webdex build/webdexicon.png
     if ($LASTEXITCODE) { throw "genicon failed" }
+    go run ./tools/genicon -filter build/filtericon.png
+    if ($LASTEXITCODE) { throw "genicon failed" }
     $winres = Join-Path (go env GOPATH) "bin\go-winres.exe"
     if (-not (Test-Path $winres)) { go install github.com/tc-hib/go-winres@latest }
     & $winres make --in winres/winres.json --out rsrc --arch amd64

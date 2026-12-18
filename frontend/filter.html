@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cmdex · filter</title>
+<link rel="stylesheet" href="filter.css">
+</head>
+<body class="flt">
+<header class="ftop">
+  <span class="flogo" aria-label="Filter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"></path></svg></span>
+  <span class="ftitle" data-i18n="flt.title"></span>
+  <span class="grow"></span>
+  <button type="button" class="fbtn" id="openBtn" data-i18n="flt.open"></button>
+  <button type="button" class="fbtn" id="cats" data-i18n="flt.cats"></button>
+  <button type="button" class="fbtn" id="copyBtn" disabled data-i18n="flt.copy"></button>
+  <button type="button" class="fbtn primary" id="saveBtn" disabled data-i18n="flt.save"></button>
+</header>
+
+<div class="fdrop" id="drop">
+  <div class="fdrop-in">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16l-6 7v5l-4 2v-7z"></path></svg>
+    <p data-i18n="flt.dropHint"></p>
+    <p class="muted" data-i18n="flt.dropSub"></p>
+  </div>
+</div>
+
+<div class="fwork" id="work" hidden>
+  <div class="fbar">
+    <span class="fname" id="fileName"></span>
+    <span class="fstats" id="stats"></span>
+    <span class="grow"></span>
+    <label class="fchk"><input type="checkbox" id="showOrig" checked><span data-i18n="flt.showOrig"></span></label>
+  </div>
+  <div class="fwarn" id="warn" data-i18n="flt.warn"></div>
+  <div class="fpanes" id="panes">
+    <section class="fpane" id="origPane">
+      <div class="fpane-h"><span data-i18n="flt.orig"></span><span class="tag danger" data-i18n="flt.origTag"></span></div>
+      <pre class="ftext" id="orig" tabindex="0"></pre>
+    </section>
+    <section class="fpane">
+      <div class="fpane-h"><span data-i18n="flt.masked"></span><span class="tag ok" data-i18n="flt.maskedTag"></span></div>
+      <pre class="ftext" id="masked" tabindex="0"></pre>
+    </section>
+  </div>
+</div>
+
+<input type="file" id="file" hidden>
+<div class="fstatus" id="statusMsg" role="status" aria-live="polite"></div>
+
+<script src="themes.js"></script>
+<script src="ui.js"></script>
+<script src="filter.js"></script>
+</body>
+</html>

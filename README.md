@@ -26,6 +26,7 @@
 - **See your folders as a galaxy.** Work ▸ Map draws the terminal's folder as stars you can hover, fly into and act on; the trash is a black hole. See [Folder map](#folder-map).
 - **Keep notes like chat messages.** The bubble in the corner (Ctrl+Shift+N) opens the notes in a window of their own, beside Cmdex; it holds formatted text, tasks, code with colours and images, encrypted in your library; find with match count, pin a note to a file on the map. See [Notes](#notes).
 - **Share a terminal without its secrets.** **Masked log** (above the terminal) opens a second window that shows the terminal's output with passwords, keys, IP and MAC addresses, serial numbers, user and host names masked (`IP-1`, `SN-2`, `••••••`), ready for screen sharing while Cmdex's own window stays protected. Select text there and choose **Mask this too** to add a rule. The output is kept in memory only and erased when you close the tab. See [Masked log](#masked-log).
+- **Filter a file.** **Filter a file** in the menu opens a window where you drop a text file (a config, a log) and see it next to a masked copy — the same masking as the terminal log (passwords, keys, IP and MAC addresses, serial numbers, user and host names). Turn kinds on or off for this file, select text to **mask this too**, then save the masked copy (`config.txt` → `config.masked.txt`) or copy it. The original stays in memory and is never written; only the masked copy is saved. See [Filter a file](#filter-a-file).
 - **Test a website** (Windows and Linux). **Webdex** in the menu opens a browser whose every request and response is recorded, can be held and changed before it goes out (Intercept) and sent again (Repeater), in place of a separate intercepting proxy. It decodes, compares and maps what it recorded, flags weak spots passively, changes traffic by declared rules, records WebSocket messages, trusts your own devices' self-signed certificates one by one, and saves the session to a project file (encrypted with a password if you like). A request goes to the terminal as a `curl` or PowerShell command, or to the masked log; payloads come from your library. It never opens your database. See [Webdex](#webdex).
 - **English and Vietnamese interface**, five color themes, self-update from GitHub releases (checksum-verified). **Settings** (the gear) can open Cmdex when you sign in to Windows or Linux; it is off until you turn it on. It also checks for a new version on demand (**Settings ▸ Updates**) and can turn the automatic check off.
 
@@ -84,6 +85,7 @@ rm -rf ~/.config/cmdex   # your library and settings: only if you want them gone
 - Updates are downloaded from this repository's releases and installed only when their SHA-256 matches the published `SHA256SUMS.txt`.
 - JSON backups can be encrypted with a password of your choice, or kept plain; see [Moving to another computer](#moving-to-another-computer). Details in [SECURITY.md](SECURITY.md).
 - Webdex never opens the database: its browser has a temporary profile deleted on close, its history stays in memory (or in a project file you save, encrypted if you give a password), it sees only the library commands you mark as payloads, and its HTTPS certificate authority is made in memory for each session and trusted by its own browser only, never added to the system's certificate store. See [Webdex](#webdex).
+- Filter a file never opens the database: the file you drop stays in that window, in memory, and is forgotten when it closes; only the masked copy is written, and only to the file you choose. See [Filter a file](#filter-a-file).
 
 ### Build from source
 
@@ -213,6 +215,17 @@ Click **Masked log** above a terminal. The panel shows what was masked in this t
 
 A rule gives a name (`LABEL-1`) or hides the value (`••••••`). Every log is masked again when a rule changes. **Open the shared window** to get a window that receives only masked text: share that one. Select text in it and choose **Mask this too**. The real values behind `IP-1`, `HOST-2`… are listed only in the main window, after you ask. Masking by patterns is never complete: check the shared window before you share it.
 
+### Filter a file
+
+**Filter a file** (in the menu) opens a window that masks a whole file the way the masked log masks a terminal — for sharing a config or a log without its secrets. It works on Windows and Linux.
+
+Drop a text file onto the window (or use **Open file…**). The original is shown on the left, a masked copy on the right, with a count of what was masked ("masked 4: 1 e-mail, 1 IP…"). It uses the same categories and rules as the masked log; **What is masked** turns kinds on or off for this file only (it does not change your masked-log settings). Select text in the original and choose **Mask this too** to hide that exact text as well.
+
+- **Save masked file** writes the masked copy next to the original name: `config.txt` → `config.masked.txt`, `server.log` → `server.masked.log`. Only the masked text is ever written.
+- **Copy masked** puts the masked text on the clipboard.
+
+The original file stays in this window, in memory, and is never written anywhere or sent anywhere; it is forgotten when you close the window. The window never opens your database. The left panel shows the real secrets, so do not share your screen while it is visible. Only text files are accepted (up to 8 MiB); masking by patterns is never complete, so read the masked copy before you share it.
+
 ### Webdex
 
 <p align="center"><img src="docs/img/webdex.png" width="780" alt="Webdex: example.com open in the browser on the left; on the right the History tab lists its requests and shows the request headers, with tabs for Intercept, Repeater, Comparer, Decoder, Site map, Findings, Rules and Scope"></p>
@@ -272,6 +285,7 @@ License: [MIT](LICENSE).
 - **Ghi chú như nhắn tin.** Bong bóng chat ở góc (Ctrl+Shift+N) mở ghi chú trong một cửa sổ riêng cạnh Cmdex; lưu chữ có định dạng, việc cần làm, code tô màu và ảnh, được mã hoá trong thư viện; tìm có đếm số kết quả, gắn ghi chú với file trên bản đồ. Xem [Ghi chú](#ghi-chú).
 - **Kiểm thử trang web** (Windows và Linux). **Webdex** trên menu mở một trình duyệt mà mọi request và response đều được ghi lại, có thể giữ lại và sửa trước khi gửi đi (Intercept) và gửi lại (Repeater), thay cho một proxy chặn bắt riêng. Nó giải mã, so sánh và vẽ site map từ những gì đã ghi, phát hiện điểm yếu một cách thụ động, sửa lưu lượng theo luật khai báo, ghi tin nhắn WebSocket, tin chứng chỉ tự ký của từng thiết bị của bạn, và lưu phiên làm việc thành file dự án (có thể mã hoá bằng mật khẩu). Một request có thể đưa sang terminal thành lệnh `curl` hoặc PowerShell, hoặc sang log đã che; payload lấy từ thư viện của bạn. Webdex không bao giờ mở database. Xem [Webdex](#webdex-1).
 - **Chia sẻ terminal mà không lộ bí mật.** **Log đã che** (phía trên terminal) mở một cửa sổ thứ hai hiện đầu ra của terminal với mật khẩu, khoá, địa chỉ IP và MAC, số serial, tên người dùng và tên máy đã được che (`IP-1`, `SN-2`, `••••••`), sẵn để chia sẻ màn hình trong khi cửa sổ chính của Cmdex vẫn được bảo vệ. Bôi đen chữ ở đó rồi chọn **Che thêm đoạn này** để thêm luật. Đầu ra chỉ nằm trong bộ nhớ và bị xoá khi đóng tab. Xem [Log đã che](#log-đã-che).
+- **Lọc một file.** **Lọc file** trên menu mở một cửa sổ để bạn kéo một file văn bản (file cấu hình, file log) vào và xem nó cạnh bản đã che — cùng cách che như log terminal (mật khẩu, khoá, địa chỉ IP và MAC, số serial, tên người dùng và tên máy). Bật/tắt từng loại cho riêng file này, bôi đen để **che thêm đoạn này**, rồi lưu bản đã che (`config.txt` → `config.masked.txt`) hoặc copy. Bản gốc chỉ nằm trong bộ nhớ, không bao giờ ghi ra; chỉ bản đã che mới được lưu. Xem [Lọc file](#lọc-file).
 - **Giao diện tiếng Việt và tiếng Anh**, 5 theme màu, tự cập nhật từ GitHub (có kiểm tra mã băm). **Cài đặt** (bánh răng) cho phép mở Cmdex khi đăng nhập Windows hoặc Linux; mặc định tắt cho đến khi bạn bật. Ở đó còn kiểm tra bản mới khi bạn bấm (**Cài đặt ▸ Cập nhật**) và tắt được việc tự kiểm tra.
 
 ### Cài đặt
@@ -390,6 +404,7 @@ sh dist/install.sh
 - Bản cập nhật tải từ Releases của repo này và chỉ được cài khi mã SHA-256 khớp với `SHA256SUMS.txt` đã công bố.
 - Bản sao lưu JSON có thể mã hoá bằng mật khẩu bạn đặt, hoặc để dạng thường; xem [Chuyển sang máy khác](#chuyển-sang-máy-khác). Chi tiết trong [SECURITY.md](SECURITY.md).
 - Webdex không bao giờ mở database: trình duyệt của nó dùng hồ sơ tạm bị xoá khi đóng, lịch sử chỉ nằm trong bộ nhớ (hoặc trong file dự án bạn lưu, có mã hoá nếu đặt mật khẩu), nó chỉ thấy các lệnh trong thư viện được đánh dấu là payload, CA để đọc HTTPS được tạo trong bộ nhớ cho từng phiên và chỉ trình duyệt của Webdex tin, không bao giờ được thêm vào kho chứng chỉ của hệ thống. Xem [Webdex](#webdex-1).
+- Lọc file không bao giờ mở database: file bạn kéo vào chỉ nằm trong cửa sổ đó, trong bộ nhớ, và bị quên khi đóng; chỉ bản đã che được ghi ra, và chỉ ghi vào đúng file bạn chọn. Xem [Lọc file](#lọc-file).
 
 ### Chuyển sang máy khác
 
@@ -476,6 +491,17 @@ Bấm **Log đã che** phía trên terminal. Bảng này cho biết tab hiện t
 - **Mẫu (RE2)**: biểu thức chính quy; nhóm 1 (nếu có) là phần bị che.
 
 Mỗi luật đặt tên thay thế (`NHAN-1`) hoặc ẩn hẳn (`••••••`). Đổi luật là mọi log được che lại từ đầu. **Mở cửa sổ chia sẻ** để có một cửa sổ chỉ nhận chữ đã che: hãy chia sẻ cửa sổ đó. Bôi đen chữ trong đó rồi chọn **Che thêm đoạn này**. Giá trị thật đằng sau `IP-1`, `HOST-2`… chỉ hiện ở cửa sổ chính, khi bạn yêu cầu. Che theo mẫu không bao giờ đủ 100%: hãy xem lại cửa sổ chia sẻ trước khi chia sẻ.
+
+### Lọc file
+
+**Lọc file** (trên menu) mở một cửa sổ che cả một file, giống như log đã che che đầu ra terminal — để chia sẻ một file cấu hình hay file log mà không lộ bí mật. Chạy được trên cả Windows và Linux.
+
+Kéo một file văn bản vào cửa sổ (hoặc dùng **Mở file…**). Bản gốc hiện bên trái, bản đã che bên phải, kèm số đếm đã che gì ("đã che 4: 1 email, 1 IP…"). Nó dùng đúng các loại và luật của log đã che; mục **Che những gì** cho bật/tắt từng loại chỉ cho riêng file này (không đổi cấu hình log đã che của bạn). Bôi đen chữ trong bản gốc rồi chọn **Che cả cái này** để ẩn luôn đúng đoạn đó.
+
+- **Lưu file đã che** ghi bản đã che theo tên cũ: `config.txt` → `config.masked.txt`, `server.log` → `server.masked.log`. Chỉ bản đã che được ghi ra.
+- **Copy bản đã che** đưa chữ đã che vào clipboard.
+
+File gốc chỉ nằm trong cửa sổ này, trong bộ nhớ, không bao giờ được ghi ra đâu hay gửi đi đâu; nó bị quên khi bạn đóng cửa sổ. Cửa sổ này không bao giờ mở database. Khung bên trái hiện bí mật thật, nên đừng chia sẻ màn hình khi nó đang hiện. Chỉ nhận file văn bản (tối đa 8 MiB); che theo mẫu không bao giờ đủ 100%, nên hãy đọc lại bản đã che trước khi chia sẻ.
 
 ### Gói công cụ
 

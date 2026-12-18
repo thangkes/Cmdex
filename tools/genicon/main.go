@@ -121,6 +121,46 @@ func webdexPixel(x, y float64) color.RGBA {
 	return teal
 }
 
+// filterPixel draws the file-filter icon: a funnel (a wide mouth tapering to
+// a stem) in accent, over the dark window body.
+func filterPixel(x, y float64) color.RGBA {
+	s := float64(size)
+	if !inRoundRect(x, y, 0.06*s, 0.12*s, 0.94*s, 0.88*s, 0.12*s) {
+		return color.RGBA{}
+	}
+	if !inRoundRect(x, y, 0.105*s, 0.165*s, 0.895*s, 0.835*s, 0.08*s) {
+		return accent
+	}
+	// funnel: mouth from (0.24,0.28) to (0.76,0.28), tapering to a neck at
+	// y=0.56, then a straight stem down to 0.76.
+	topY, neckY, stemBot := 0.28*s, 0.56*s, 0.76*s
+	leftTop, rightTop := 0.24*s, 0.76*s
+	mid := 0.50 * s
+	neckHalf := 0.05 * s
+	w := 0.065 * s // outline thickness
+	// the two slanted sides of the cone
+	if y >= topY-w && y <= neckY+w {
+		if nearSegment(x, y, leftTop, topY, mid-neckHalf, neckY, w) ||
+			nearSegment(x, y, rightTop, topY, mid+neckHalf, neckY, w) {
+			return accent
+		}
+	}
+	// the mouth (top bar) and the stem
+	if nearSegment(x, y, leftTop, topY, rightTop, topY, w) {
+		return accent
+	}
+	if y >= neckY-w && nearSegment(x, y, mid-neckHalf, neckY, mid-neckHalf, stemBot, w) {
+		return accent
+	}
+	if y >= neckY-w && nearSegment(x, y, mid+neckHalf, neckY, mid+neckHalf, stemBot, w) {
+		return accent
+	}
+	if nearSegment(x, y, mid-neckHalf, stemBot, mid+neckHalf, stemBot, w) {
+		return accent
+	}
+	return bg
+}
+
 func pixel(x, y float64) color.RGBA {
 	s := float64(size)
 	// window body with an accent border
@@ -205,9 +245,11 @@ func main() {
 		drawPixel, args = notesPixel, args[1:]
 	} else if len(args) > 0 && args[0] == "-webdex" {
 		drawPixel, args = webdexPixel, args[1:]
+	} else if len(args) > 0 && args[0] == "-filter" {
+		drawPixel, args = filterPixel, args[1:]
 	}
 	if len(args) < 1 {
-		log.Fatal("usage: genicon [-notes|-webdex] out.png [out.ico]")
+		log.Fatal("usage: genicon [-notes|-webdex|-filter] out.png [out.ico]")
 	}
 	for _, out := range args {
 		var data []byte

@@ -20,6 +20,7 @@ import (
 	wr "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/thangkes/cmdex/internal/app"
+	"github.com/thangkes/cmdex/internal/filter"
 	"github.com/thangkes/cmdex/internal/viewer"
 	"github.com/thangkes/cmdex/internal/webdex"
 )
@@ -35,6 +36,9 @@ var notesIcon []byte
 
 //go:embed build/webdexicon.png
 var webdexIcon []byte
+
+//go:embed build/filtericon.png
+var filterIcon []byte
 
 func main() {
 	if w, ok := windowKinds[argOne()]; ok {
@@ -89,12 +93,15 @@ type window struct {
 	// webdex: Webdex's service is bound too (its proxy, browser and
 	// history, all in this process)
 	webdex bool
+	// filter: the file-filter service is bound too (masking in this process)
+	filter bool
 }
 
 var windowKinds = map[string]window{
 	"--viewer": {page: "viewer.html", title: "Cmdex · log", width: 1000, height: 720, minW: 520, minH: 360},
 	"--notes":  {page: "notes.html", title: "Cmdex · notes", width: 480, height: 760, minW: 360, minH: 420, protect: true, own: "Cmdex.Notes", icon: notesIcon, program: "cmdex-notes"},
 	"--webdex": {page: "webdex.html", title: "Webdex", width: 1400, height: 880, minW: 760, minH: 480, own: "Cmdex.Webdex", icon: webdexIcon, program: "cmdex-webdex", webdex: true},
+	"--filter": {page: "filter.html", title: "Cmdex · filter", width: 1100, height: 760, minW: 680, minH: 440, own: "Cmdex.Filter", icon: filterIcon, program: "cmdex-filter", filter: true},
 }
 
 // runWindow runs a window Cmdex starts: the same page files with the
@@ -160,6 +167,15 @@ func runWindow(w window) {
 		bind = append(bind, svc)
 		winOpts.WindowClassName = webdex.WindowClass // its browser finds the window by it
 		shutdown = svc.Shutdown
+	}
+	if w.filter {
+		filters := []wr.FileFilter{{DisplayName: "Text files", Pattern: "*.txt;*.log;*.cfg;*.conf;*.ini;*.json;*.yaml;*.yml;*.xml;*.md;*.csv"}, {DisplayName: "All files", Pattern: "*.*"}}
+		svc := filter.NewService(filter.Dialogs{
+			Save: func(name string) (string, error) {
+				return wr.SaveFileDialog(ctx, wr.SaveDialogOptions{DefaultFilename: name, Title: "Cmdex", Filters: filters})
+			},
+		})
+		bind = append(bind, svc)
 	}
 	err = wails.Run(&options.App{
 		Title:            w.title,
