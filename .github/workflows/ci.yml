@@ -49,9 +49,14 @@ jobs:
       - name: Arch is upgraded as a whole before installing
         if: startsWith(matrix.image, 'archlinux')
         run: pacman -Syu --noconfirm
-      - name: Leap and Rocky images lack tar/gzip for the checkout
-        if: startsWith(matrix.image, 'opensuse/leap') || startsWith(matrix.image, 'rockylinux')
-        run: (zypper --non-interactive install tar gzip || dnf install -y tar gzip)
+      - name: Leap lacks tar/gzip for the checkout (zypper)
+        if: startsWith(matrix.image, 'opensuse/leap')
+        # expired repo metadata makes zypper exit non-zero even when the
+        # packages install, so do not fail the step on that
+        run: zypper --non-interactive --no-gpg-checks install tar gzip || true
+      - name: Rocky lacks tar/gzip for the checkout (dnf)
+        if: startsWith(matrix.image, 'rockylinux')
+        run: dnf install -y tar gzip
       - uses: actions/checkout@v4
       - name: Libraries, Go, modules, test, build, install
         run: sh scripts/build-linux.sh
